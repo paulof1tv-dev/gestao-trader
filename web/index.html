@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Diário de Trading B3</title>
+<meta name="description" content="Diário de trading do mini índice e mini dólar (B3): operações, pré-abertura, setups, estatísticas e gerenciamento.">
+<meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Diário B3">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><div class="row">
+  <div><h1>Diário de Trading B3</h1><div class="sub" id="sub"></div></div>
+  <div class="right"><button class="btn" id="btn-ex" type="button">Ver exemplo</button><button class="btn" id="btn-theme" type="button">Tema</button></div>
+</div></div></header>
+<nav class="tabs" role="tablist" aria-label="Seções do diário"><div class="wrap"></div></nav>
+<main><div class="wrap" id="view" role="tabpanel"></div></main>
+<footer><div class="wrap">Material educacional e de organização do estudo. Não é recomendação de investimento.</div></footer>
+
+<div class="splash" id="splash" role="status" aria-live="polite"><div class="spin" aria-hidden="true"></div><div id="splash-msg">Carregando…</div></div>
+<noscript><p style="padding:24px;font:16px system-ui">Este diário precisa de JavaScript para funcionar.</p></noscript>
+
+<!-- A biblioteca do Supabase só é baixada quando js/config.js estiver preenchido (store.js cuida disso). -->
+<script src="js/config.js"></script>
+<script src="js/mapping.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+<script src="js/forms.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

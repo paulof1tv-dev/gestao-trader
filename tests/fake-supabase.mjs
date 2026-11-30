@@ -1,0 +1,100 @@
+// Servidor de mentira que imita o pedaço do Supabase (login, PostgREST e Storage) usado pelo CLI.
+// Serve só para testar a lógica do scripts/diario-cli.mjs sem precisar de uma conta de verdade.
+import http from 'node:http';
+
+export function criarFake({ email = 'paulo@teste.com', senha = 'segredo123', uid = 'u1' } = {}) {
+  const tabelas = {};     // nome -> Map(chave -> linha)
+  const storage = new Map();   // caminho -> Buffer
+  const log = [];
+  let seq = 0;
+  const tab = (n) => (tabelas[n] ||= new Map());
+
+  const ler = (req) => new Promise((res) => { const p = []; req.on('data', (c) => p.push(c)); req.on('end', () => res(Buffer.concat(p))); });
+  const enviar = (res, status, corpo) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(corpo === undefined ? '' : JSON.stringify(corpo)); };
+
+  function chavesIn(v) {   // in.("a","b")
+    const m = /^in\.\((.*)\)$/s.exec(v) || [];
+    const out = []; const re = /"((?:[^"\\]|\\.)*)"/g; let x;
+    while ((x = re.exec(m[1] || ''))) out.push(x[1].replace(/\\(.)/g, '$1'));
+    return out;
+  }
+
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const corpo = await ler(req);
+    log.push(`${req.method} ${url.pathname}${url.search}`);
+    const p = url.pathname;
+    try {
+      if (p === '/auth/v1/token') {
+        const b = JSON.parse(corpo.toString());
+        if (b.email !== email || b.password !== senha) return enviar(res, 400, { error: 'invalid_grant', error_description: 'Invalid login credentials' });
+        return enviar(res, 200, { access_token: 'tok', user: { id: uid, email } });
+      }
+      if (req.headers.authorization !== 'Bearer tok') return enviar(res, 401, { message: 'JWT inválido' });
+
+      let m;
+      if ((m = /^\/rest\/v1\/(\w+)$/.exec(p))) {
+        const nome = m[1], t = tab(nome), q = url.searchParams;
+        if (req.method === 'GET') {
+          let linhas = [...t.values()];
+          const c = q.get('chave');
+          if (c && c.startsWith('in.')) { const ks = chavesIn(c); linhas = linhas.filter((r) => ks.includes(r.chave)); }
+          else if (c && c.startsWith('eq.')) linhas = linhas.filter((r) => r.chave === c.slice(3));
+          for (const d of q.getAll('data')) {
+            if (d.startsWith('eq.')) linhas = linhas.filter((r) => r.data === d.slice(3));
+            if (d.startsWith('gte.')) linhas = linhas.filter((r) => r.data >= d.slice(4));
+            if (d.startsWith('lte.')) linhas = linhas.filter((r) => r.data <= d.slice(4));
+          }
+          const sel = q.get('select');
+          if (sel && sel !== '*') linhas = linhas.map((r) => Object.fromEntries(sel.split(',').map((k) => [k, r[k]])));
+          const off = Number(q.get('offset') || 0), lim = Number(q.get('limit') || 1000);
+          return enviar(res, 200, linhas.slice(off, off + lim));
+        }
+        if (req.method === 'POST') {
+          const ignorar = /ignore-duplicates/.test(req.headers.prefer || '');
+          const rows = JSON.parse(corpo.toString());
+          for (const r of rows) {
+            if (nome === 'documentos' && !['config', 'curso', 'meta'].includes(r.chave)) return enviar(res, 400, { message: 'chave inválida' });
+            if (['agenda', 'dias', 'operacoes', 'alertas', 'licoes'].includes(nome) && !/^\d{4}-\d{2}-\d{2}$/.test(r.data || '')) return enviar(res, 400, { message: 'null value in column "data"' });
+            const ja = t.get(r.chave);
+            if (ja && ignorar) continue;
+            const agora = new Date(Date.now() + (seq++)).toISOString();
+            t.set(r.chave, { id: ja ? ja.id : `id${seq}`, user_id: uid, created_at: ja ? ja.created_at : agora, ...r, updated_at: agora });
+          }
+          return enviar(res, 201);
+        }
+        if (req.method === 'DELETE') {
+          const c = (q.get('chave') || '').replace(/^eq\./, '');
+          const r = t.get(c);
+          if (!r) return enviar(res, 200, []);
+          t.delete(c);
+          return enviar(res, 200, [r]);
+        }
+      }
+      if ((m = /^\/storage\/v1\/object\/prints\/(.+)$/.exec(p)) && req.method === 'POST') {
+        const caminho = decodeURIComponent(m[1]);
+        if (storage.has(caminho) && req.headers['x-upsert'] !== 'true') return enviar(res, 409, { message: 'já existe' });
+        storage.set(caminho, corpo);
+        return enviar(res, 200, { Key: 'prints/' + caminho });
+      }
+      if (p === '/storage/v1/object/list/prints' && req.method === 'POST') {
+        const { prefix } = JSON.parse(corpo.toString());
+        const lista = [...storage.keys()].filter((k) => k.startsWith(prefix + '/')).map((k) => ({ name: k.slice(prefix.length + 1) }));
+        return enviar(res, 200, lista);
+      }
+      if (p === '/storage/v1/object/prints' && req.method === 'DELETE') {
+        const { prefixes } = JSON.parse(corpo.toString());
+        prefixes.forEach((k) => storage.delete(k));
+        return enviar(res, 200, prefixes.map((name) => ({ name })));
+      }
+      enviar(res, 404, { message: 'rota desconhecida: ' + req.method + ' ' + p });
+    } catch (e) {
+      enviar(res, 500, { message: e.message });
+    }
+  });
+
+  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({
+    url: `http://127.0.0.1:${server.address().port}`, tabelas, storage, log, uid, email, senha,
+    fechar: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }),
+  })));
+}

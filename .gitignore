@@ -1,0 +1,45 @@
+# ============================================================
+# O GitHub guarda só o CÓDIGO do app (este repositório pode ser público).
+# Seus dados ficam no Supabase; suas anotações ficam só no seu computador.
+# ============================================================
+
+# Segredos e senhas: NUNCA vão para o GitHub
+.env
+.env.local
+.env.*.local
+
+# Seus dados pessoais de trading (já vão para o Supabase pelo script de importação)
+data/diario.js
+data/backup/
+data/estudos_*.js
+prints/
+relatorios/
+dados/
+Claude outputs/
+Diario_Trading_B3_compartilhar_*.html
+
+# Suas anotações, método e disciplina (pessoais) e material do curso (de terceiros)
+PROJETO_Trading_B3_SMC_Contexto.md
+PROTOCOLO_*.md
+memoria_tecnica.md
+referencias/
+setups/
+videos/
+*.pdf
+A_Mente_Institucional_*.html
+
+# Scripts: só os do app sobem; os seus scripts de estudo e análise ficam locais
+scripts/*
+!scripts/diario-cli.mjs
+!scripts/servir.mjs
+!scripts/gerar-icones.mjs
+
+# Rascunhos e temporários
+.superpowers/
+_tmp/
+*.zip
+
+# Sistema
+node_modules/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1842 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diário de Trading B3</title>
+<style>
+:root{color-scheme:light;--page:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;--base:#c3c2b7;--border:rgba(11,11,11,.10);--s1:#2a78d6;--violet:#6250d6;--pos:#2a78d6;--neg:#e34948;--neutral:#f0efec;--good:#0ca30c;--warn:#fab219;--crit:#d03b3b;--good-text:#006300;--chip:#efeee9;--hover:rgba(11,11,11,.05)}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--grid:#2c2c2a;--base:#383835;--border:rgba(255,255,255,.10);--s1:#3987e5;--violet:#9085e9;--pos:#3987e5;--neg:#e66767;--neutral:#383835;--good-text:#0ca30c;--chip:#262624;--hover:rgba(255,255,255,.06)}}
+:root[data-theme="dark"]{color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--grid:#2c2c2a;--base:#383835;--border:rgba(255,255,255,.10);--s1:#3987e5;--violet:#9085e9;--pos:#3987e5;--neg:#e66767;--neutral:#383835;--good-text:#0ca30c;--chip:#262624;--hover:rgba(255,255,255,.06)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header.top{padding:18px 0 10px}
+.top .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em}
+.sub{color:var(--ink2);font-size:13px}
+.right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+nav.tabs{position:sticky;top:0;z-index:20;background:var(--page);border-bottom:1px solid var(--border)}
+nav.tabs .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--ink2);font:inherit;font-size:14px;padding:11px 12px;cursor:pointer;white-space:nowrap}
+nav.tabs button:hover{color:var(--ink);background:var(--hover)}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--s1);outline-offset:2px;border-radius:4px}
+main{padding:16px 0 56px}
+.banner{background:var(--chip);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner b{font-weight:650}
+.filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.filters label{font-size:13px;color:var(--ink2);display:flex;gap:6px;align-items:center}
+select,.btn,input[type=number],input[type=text]{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px}
+.btn{cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.grid{display:grid;gap:14px;margin-bottom:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(172px,1fr))}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}
+.card h2{font-size:15px;margin:0 0 2px;font-weight:650}
+.card h3{font-size:13px;margin:14px 0 6px;font-weight:650;color:var(--ink2)}
+.card .hd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:8px}
+.card .note{color:var(--ink2);font-size:13px;margin:0 0 8px}
+.tile .l{font-size:13px;color:var(--ink2)}
+.tile .v{font-size:22px;font-weight:600;line-height:1.25;margin-top:2px;white-space:nowrap}
+.tile .d{font-size:12px;color:var(--muted);margin-top:2px}
+.muted{color:var(--muted)}
+.ink2{color:var(--ink2)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{font-weight:600;color:var(--ink2);text-align:left;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--base);white-space:nowrap}
+.tbl th.num{text-align:right}
+.tbl td{padding:7px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
+.tbl tr.click{cursor:pointer}
+.tbl tr.click:hover td{background:var(--hover)}
+.tbl tr.open td{background:var(--hover)}
+.chip{display:inline-flex;align-items:center;gap:5px;background:var(--chip);border:1px solid var(--border);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--ink2);white-space:nowrap}
+.chip.strong{color:var(--ink);font-weight:600}
+.sw{display:inline-block;width:14px;height:0;border-top:3px solid var(--muted);vertical-align:middle;margin-right:6px}
+.sw.dash{border-top-style:dashed}
+.sw.w3{border-top-width:3px}.sw.w2{border-top-width:2px}.sw.w1{border-top-width:1px}
+.vies{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:10px;border:1px solid var(--border);border-left:4px solid var(--muted);background:var(--surface)}
+.vies.up{border-left-color:var(--pos)}.vies.down{border-left-color:var(--neg)}
+.vies .big{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.sg{font-weight:700}
+.sg.up{color:var(--pos)}.sg.down{color:var(--neg)}
+.meter{height:10px;border-radius:999px;background:var(--grid);overflow:hidden}
+.meter>i{display:block;height:100%;border-radius:999px;background:var(--s1)}
+.meter.warn>i{background:var(--warn)}.meter.crit>i{background:var(--crit)}.meter.good>i{background:var(--good)}
+.st{display:inline-flex;gap:6px;align-items:center;font-weight:600;font-size:13px}
+.st .ic{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:11px;color:#fff;font-weight:700}
+.st.good .ic{background:var(--good)}.st.warn .ic{background:var(--warn);color:#0b0b0b}.st.crit .ic{background:var(--crit)}.st.idle .ic{background:var(--muted)}
+.empty{padding:28px 16px;text-align:center;color:var(--ink2);border:1px dashed var(--base);border-radius:10px;font-size:14px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:13.5px}
+.kv dt{color:var(--ink2)}.kv dd{margin:0}
+.prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:8px}
+.prints figure{margin:0;background:var(--chip);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.prints img{display:block;width:100%;height:120px;object-fit:cover;cursor:zoom-in}
+.prints figcaption{padding:5px 8px;font-size:12px;color:var(--ink2)}
+.prints .miss{height:120px;display:grid;place-items:center;font-size:12px;color:var(--muted);padding:8px;text-align:center;word-break:break-all}
+.opchart{margin:0 0 12px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--chip)}.opchart img{display:block;width:100%;height:auto;cursor:zoom-in}.opchart figcaption{padding:6px 10px;font-size:12px;color:var(--ink2)}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;z-index:100;padding:20px}
+.lb img{max-width:96vw;max-height:90vh;border-radius:8px}
+.chartbox .tools{display:flex;gap:6px}
+.chartbox svg{display:block;width:100%;height:auto;overflow:visible}
+.chartbox svg text{font-family:inherit}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin:4px 0 6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+#tip{position:fixed;z-index:60;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--base);border-radius:8px;padding:8px 10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.12);max-width:260px;display:none}
+#tip .t{color:var(--ink2);margin-bottom:3px;font-size:12px}
+#tip .r{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#tip .r b{font-size:14px}
+#tip .k{display:inline-block;width:12px;border-top:2px solid var(--s1);margin-right:6px;vertical-align:middle}
+.cal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;max-width:420px}
+.cal .h{font-size:11px;color:var(--muted);text-align:center}
+.cal .c{min-height:50px;border-radius:6px;border:1px solid var(--grid);padding:3px 5px;font-size:11px;color:var(--ink2);position:relative;background:var(--surface)}
+.cal .c b{display:block;font-size:11px;color:var(--ink);margin-top:2px;font-variant-numeric:tabular-nums}
+.cal .c.off{opacity:.45}
+.cal .c:hover,.cal .c:focus-visible{outline:2px solid var(--ink2);outline-offset:0}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:14px}
+.chk input{margin-top:4px}
+details.gl{border-bottom:1px solid var(--grid);padding:7px 0}
+details.gl summary{cursor:pointer;font-weight:600;font-size:14px}
+details.gl p{margin:6px 0 2px;color:var(--ink2);font-size:13.5px}
+.week{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--grid)}
+.week .n{width:28px;height:28px;border-radius:50%;background:var(--chip);border:1px solid var(--border);display:grid;place-items:center;font-weight:650;font-size:13px;flex:none}
+.week.done .n{background:var(--s1);color:#fff;border-color:var(--s1)}
+.wk{border-bottom:1px solid var(--grid);padding:6px 0}
+.wk>summary{cursor:pointer;display:flex;gap:10px;align-items:center;list-style:none;padding:4px 0}
+.wk>summary::-webkit-details-marker{display:none}
+.wk .n{width:28px;height:28px;border-radius:50%;background:var(--chip);border:1px solid var(--border);display:grid;place-items:center;font-weight:650;font-size:13px;flex:none}
+.wk.done .n{background:var(--s1);color:#fff;border-color:var(--s1)}
+.wk.doing .n{border-color:var(--s1);color:var(--s1)}
+.wk .body{padding:4px 0 10px 38px;font-size:13.5px}
+.wk h4{margin:12px 0 5px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:650}
+.wk .rule{margin:4px 0 0;color:var(--ink2)}
+.pg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;align-items:baseline}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips .chip{white-space:normal}
+ul.vids{margin:0;padding:0;list-style:none}.vid{margin:0 0 8px}
+a.ext{color:var(--s1);text-decoration:none;font-weight:550}a.ext:hover{text-decoration:underline}
+.chip.warn{border-color:var(--warn)}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:8px 0;padding:0;list-style:none}
+.steps li{background:var(--chip);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px}
+.steps b{display:block;margin-bottom:2px}
+.notes{margin:6px 0 0;padding-left:18px;font-size:13.5px;color:var(--ink2)}
+@media (max-width:760px){.steps{grid-template-columns:1fr}.wk .body{padding-left:0}}
+.md p{margin:6px 0}.md ul{margin:6px 0;padding-left:20px}.md h4{margin:12px 0 4px;font-size:14px}
+.split{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px}
+@media (max-width:760px){.split{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}
+.list button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--grid);padding:8px 6px;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
+.list button:hover{background:var(--hover)}
+.list button[aria-current="true"]{background:var(--hover);font-weight:600}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;align-items:end}
+.calc label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--ink2)}
+.out{font-size:13.5px;margin-top:10px;display:grid;gap:4px}
+footer{color:var(--muted);font-size:12px;padding:0 0 30px}
+@media print{nav.tabs,.filters,.btn,#tip{display:none!important}body{background:#fff}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><div class="row">
+  <div><h1>Diário de Trading B3</h1><div class="sub" id="sub"></div></div>
+  <div class="right"><button class="btn" id="btn-ex" type="button">Ver exemplo</button><button class="btn" id="btn-theme" type="button">Tema</button></div>
+</div></div></header>
+<nav class="tabs" role="tablist" aria-label="Seções do diário"><div class="wrap"></div></nav>
+<main><div class="wrap" id="view" role="tabpanel"></div></main>
+<footer><div class="wrap">Material educacional e de organização do estudo. Não é recomendação de investimento.</div></footer>
+<script src="data/diario.js"></script>
+<script src="data/estudos_candles.js"></script>
+<script>
+(function () {
+'use strict';
+/* ============ utilitários ============ */
+const $ = (s, r) => (r || document).querySelector(s);
+function h(tag, attrs) {
+  const el = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (let i = 2; i < arguments.length; i++) {
+    const kids = [].concat(arguments[i]).flat(Infinity);
+    for (const c of kids) {
+      if (c == null || c === false) continue;
+      el.append(c.nodeType ? c : document.createTextNode(String(c)));
+    }
+  }
+  return el;
+}
+const NS = 'http://www.w3.org/2000/svg';
+function sv(tag, attrs) {
+  const el = document.createElementNS(NS, tag);
+  for (const k in (attrs || {})) {
+    const v = attrs[k];
+    if (v == null) continue;
+    if (k === 'text') el.textContent = v;
+    else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (let i = 2; i < arguments.length; i++) {
+    const kids = [].concat(arguments[i]).flat(Infinity);
+    for (const c of kids) if (c) el.append(c);
+  }
+  return el;
+}
+const fmtBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+function brl(v, signed) {
+  if (v == null || isNaN(v)) return '—';
+  const a = fmtBRL.format(Math.abs(v)).replace(/ /g, ' ');
+  if (signed) return (v > 0.004 ? '+' : v < -0.004 ? '−' : '') + a;
+  return (v < 0 ? '−' : '') + a;
+}
+function nf(v, d) {
+  d = d == null ? 0 : d;
+  if (v == null || isNaN(v)) return '—';
+  return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+}
+function pct(v, d) { return v == null || isNaN(v) || !isFinite(v) ? '—' : nf(v, d == null ? 1 : d) + '%'; }
+function sgn(v, d) { return v == null || isNaN(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), d == null ? 0 : d); }
+function sum(a) { let t = 0; for (const x of a) t += x; return t; }
+const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function pd(s) { return new Date(s + 'T12:00:00'); }
+function dmy(s) { const p = s.split('-'); return p[2] + '/' + p[1]; }
+function dmyFull(s) { const p = s.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+function dow(s) { return DOW[pd(s).getDay()]; }
+function iso(d) { const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+function addDays(s, n) { const d = pd(s); d.setDate(d.getDate() + n); return iso(d); }
+function ac(t) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t || '');
+  if (!m) return t || '';
+  return String((+m[1] - 2 + 24) % 24).padStart(2, '0') + ':' + m[2];
+}
+function nowIn(tz) {
+  const p = {};
+  new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
+  return { date: p.year + '-' + p.month + '-' + p.day, time: p.hour + ':' + p.minute };
+}
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } }
+
+/* ============ dados ============ */
+const DEFAULTS = {
+  capital_inicial: 5000, risco_por_op_pct: 1, stop_diario_pct: 2.5, stop_mensal_pct: 6, meta_diaria_pct: 5, teto_diario_pct: null, max_ops_dia: 3, ops_extras_apos_meta: true,
+  reinvestir_meses: 12, retiradas: 0, dias_uteis_mes: 21,
+  ir_pct: 20, irrf_pct: 1,
+  ativos: { WIN: { nome: 'Mini índice', ponto: 0.2, custo_contrato: 0, contrato: 'WINZ26' }, WDO: { nome: 'Mini dólar', ponto: 10, custo_contrato: 0, contrato: 'WDOZ26' } },
+  criterios_real: { min_ops: 60, aderencia_pct: 90, fator_lucro: 1.3, dd_max_pct: 10, min_ops_por_setup: 20 },
+  feriados: ['2026-11-20', '2026-12-24', '2026-12-25', '2026-12-31']
+};
+let D = null;           // dados preparados
+let RAW = null;
+const state = { tab: 'hoje', periodo: 'tudo', ativo: 'todos', setup: 'todos', exemplo: false, preDate: null, openOp: null, calMonth: null, theme: lsGet('dt-theme') || 'auto' };
+
+function prepare(raw) {
+  raw = raw || {};
+  const cfg = Object.assign({}, DEFAULTS, raw.config || {});
+  cfg.ativos = Object.assign({}, DEFAULTS.ativos, (raw.config || {}).ativos || {});
+  cfg.criterios_real = Object.assign({}, DEFAULTS.criterios_real, (raw.config || {}).criterios_real || {});
+  const ops = (raw.operacoes || []).map((o, i) => {
+    const a = cfg.ativos[o.ativo] || { ponto: 1, custo_contrato: 0 };
+    const q = o.contratos || 1;
+    let pontos = o.pontos;
+    if (pontos == null) pontos = (o.preco_saida != null && o.preco_entrada != null) ? (o.direcao === 'VENDA' ? o.preco_entrada - o.preco_saida : o.preco_saida - o.preco_entrada) : 0;
+    const bruto = o.bruto != null ? o.bruto : pontos * a.ponto * q;
+    const custos = o.custos != null ? o.custos : (a.custo_contrato || 0) * q;
+    const liquido = o.liquido != null ? o.liquido : bruto - custos;
+    const risco = (o.stop_inicial != null && o.preco_entrada != null) ? Math.abs(o.preco_entrada - o.stop_inicial) * a.ponto * q : null;
+    const r = o.r_multiplo != null ? o.r_multiplo : (risco ? liquido / risco : null);
+    const base = { id: 'op' + (i + 1), setup: 'nenhum', erros: [], prints: [], motivos_entrada: [], alvos: [], movimentos_stop: [], contratos: q };
+    const op = Object.assign(base, o);
+    op.pontos = pontos; op.bruto = bruto; op.custos = custos; op.liquido = liquido; op.risco = risco; op.r = r;
+    op.seguiu = o.seguiu_regras != null ? !!o.seguiu_regras : !(op.erros && op.erros.length);
+    return op;
+  }).sort((a, b) => (a.data + (a.hora_entrada || '')).localeCompare(b.data + (b.hora_entrada || '')));
+  const dias = (raw.dias || []).slice().sort((a, b) => a.data.localeCompare(b.data));
+  const dates = ops.map(o => o.data).concat(dias.map(d => d.data));
+  const today = nowIn('America/Rio_Branco').date;
+  const ref = dates.length ? dates.slice().sort().pop() : today;
+  const out = {
+    meta: raw.meta || {}, cfg: cfg, ops: ops, dias: dias,
+    alertas: (raw.alertas || []).slice().sort((a, b) => (a.data + (a.hora_brt || '')).localeCompare(b.data + (b.hora_brt || ''))),
+    setups: raw.setups || [], estudos: raw.estudos || [], curso: raw.curso || null, videos: raw.videos || [], licoes: raw.licoes || [], agenda: raw.agenda || [],
+    zonas: raw.zonas || null, refDate: ref
+  };
+  out.days = buildDays(out);
+  return out;
+}
+function buildDays(d) {
+  const map = {};
+  d.dias.forEach(x => { map[x.data] = { data: x.data, ops: [], dia: x }; });
+  d.ops.forEach(o => { (map[o.data] = map[o.data] || { data: o.data, ops: [], dia: null }).ops.push(o); });
+  const arr = Object.keys(map).sort().map(k => map[k]);
+  let cap = d.cfg.capital_inicial;
+  arr.forEach(x => {
+    x.capIni = cap;
+    x.bruto = sum(x.ops.map(o => o.bruto));
+    x.custos = sum(x.ops.map(o => o.custos));
+    x.liquido = sum(x.ops.map(o => o.liquido));
+    cap += x.liquido; x.capFim = cap;
+    x.pct = x.capIni ? x.liquido / x.capIni * 100 : 0;
+    x.ptsWIN = sum(x.ops.filter(o => o.ativo === 'WIN').map(o => o.pontos));
+    x.ptsWDO = sum(x.ops.filter(o => o.ativo === 'WDO').map(o => o.pontos));
+    const lim = x.capIni * d.cfg.stop_diario_pct / 100;
+    x.lim = lim;
+    x.stopHit = x.ops.length > 0 && x.liquido <= -lim;
+    x.violou = (x.dia && x.dia.violou_stop_diario != null) ? !!x.dia.violou_stop_diario : (x.ops.length > 0 && x.liquido < -lim * 1.1);
+    x.seguiu = (x.dia && x.dia.seguiu_regras != null) ? !!x.dia.seguiu_regras : (x.ops.length ? x.ops.every(o => o.seguiu) : null);
+    const irf = d.cfg.ir_pct / 100, mx = d.cfg.max_ops_dia;
+    x.posIR = x.liquido > 0 ? x.liquido * (1 - irf) : x.liquido;          // líquido após IR (estimativa: 20% sobre o ganho do dia)
+    x.meta = x.capIni * d.cfg.meta_diaria_pct / 100;                      // meta diária líquida (pós custos e IR)
+    x.metaHit = x.ops.length > 0 && x.posIR >= x.meta;
+    x.extras = Math.max(0, x.ops.length - mx);
+    const l3 = sum(x.ops.slice(0, mx).map(o => o.liquido));
+    x.extrasOk = x.extras === 0 || (!!d.cfg.ops_extras_apos_meta && l3 > 0 && l3 * (1 - irf) >= x.meta);
+  });
+  return arr;
+}
+
+/* ============ filtros ============ */
+function periodRange() {
+  const ref = D.refDate;
+  if (state.periodo === '7') return [addDays(ref, -6), ref];
+  if (state.periodo === '30') return [addDays(ref, -29), ref];
+  if (state.periodo === 'mes') return [ref.slice(0, 8) + '01', ref];
+  return [null, null];
+}
+function inP(dt) { const r = periodRange(); return (!r[0] || dt >= r[0]) && (!r[1] || dt <= r[1]); }
+function fOps(onlyPeriod) {
+  return D.ops.filter(o => inP(o.data) && (onlyPeriod || ((state.ativo === 'todos' || o.ativo === state.ativo) && (state.setup === 'todos' || o.setup === state.setup))));
+}
+function fDays() { return D.days.filter(d => inP(d.data)); }
+
+/* ============ estatísticas ============ */
+function stats(ops, cap0) {
+  const n = ops.length;
+  const wins = ops.filter(o => o.liquido > 0), losses = ops.filter(o => o.liquido < 0);
+  const gw = sum(wins.map(o => o.liquido)), gl = Math.abs(sum(losses.map(o => o.liquido)));
+  const liquido = sum(ops.map(o => o.liquido));
+  const avgW = wins.length ? gw / wins.length : null, avgL = losses.length ? gl / losses.length : null;
+  const rs = ops.filter(o => o.r != null).map(o => o.r);
+  let maxLoss = 0, cur = 0;
+  ops.forEach(o => { if (o.liquido < 0) { cur++; maxLoss = Math.max(maxLoss, cur); } else cur = 0; });
+  let eq = cap0, peak = cap0, dd = 0, ddPct = 0;
+  ops.forEach(o => { eq += o.liquido; if (eq > peak) peak = eq; const x = peak - eq; if (x > dd) { dd = x; ddPct = x / peak * 100; } });
+  return {
+    n: n, wins: wins.length, losses: losses.length, liquido: liquido,
+    winRate: n ? wins.length / n * 100 : null,
+    pf: gl ? gw / gl : (gw ? Infinity : null),
+    payoff: (avgW != null && avgL) ? avgW / avgL : null,
+    exp: n ? liquido / n : null,
+    expR: rs.length ? sum(rs) / rs.length : null,
+    maxLoss: maxLoss, dd: dd, ddPct: ddPct,
+    seguiu: n ? ops.filter(o => o.seguiu).length / n * 100 : null
+  };
+}
+function criterios() {
+  const c = D.cfg.criterios_real, all = D.ops, s = stats(all, D.cfg.capital_inicial);
+  const last = D.refDate, from = addDays(last, -27);
+  const viol = D.days.filter(d => d.data >= from && d.violou).length;
+  const withPrint = all.length ? all.filter(o => o.prints && o.prints.length).length / all.length * 100 : null;
+  const items = [];
+  const st = (ok, started) => !started ? 'idle' : (ok ? 'good' : 'warn');
+  items.push({ t: 'Operações registradas seguindo setups', meta: '≥ ' + c.min_ops, atual: String(s.n), ok: s.n >= c.min_ops, started: s.n > 0, prog: s.n / c.min_ops });
+  items.push({ t: 'Aderência às regras', meta: '≥ ' + c.aderencia_pct + '%', atual: pct(s.seguiu), ok: s.seguiu != null && s.seguiu >= c.aderencia_pct, started: s.n > 0, prog: (s.seguiu || 0) / c.aderencia_pct });
+  const okPF = s.pf != null && s.pf >= c.fator_lucro && s.expR != null && s.expR > 0;
+  items.push({ t: 'Fator de lucro e expectância líquida positiva', meta: 'FL ≥ ' + nf(c.fator_lucro, 1) + ' e expectância > 0', atual: 'FL ' + (s.pf == null ? '—' : s.pf === Infinity ? '∞' : nf(s.pf, 2)) + ' · ' + (s.expR == null ? '—' : nf(s.expR, 2) + ' R'), ok: okPF, started: s.n > 0, prog: null });
+  items.push({ t: 'Drawdown máximo', meta: '≤ ' + c.dd_max_pct + '%', atual: pct(s.ddPct), ok: s.n > 0 && s.ddPct <= c.dd_max_pct, started: s.n > 0, prog: null });
+  items.push({ t: 'Sem violar o stop diário (últimas 4 semanas)', meta: '0 violações', atual: String(viol), ok: s.n > 0 && viol === 0, started: s.n > 0, prog: null });
+  items.push({ t: 'Diário preenchido (operações com prints)', meta: '100%', atual: pct(withPrint, 0), ok: withPrint === 100, started: s.n > 0, prog: (withPrint || 0) / 100 });
+  items.forEach(i => { i.st = st(i.ok, i.started); });
+  return items;
+}
+function agg(ops, keyFn) {
+  const m = {};
+  ops.forEach(o => { const k = keyFn(o); (m[k] = m[k] || []).push(o); });
+  return m;
+}
+/* ============ componentes ============ */
+let tipEl = null;
+function showTip(x, y, title, rows) {
+  if (!tipEl) return;
+  tipEl.textContent = '';
+  if (title) tipEl.append(h('div', { class: 't', text: title }));
+  rows.forEach(r => tipEl.append(h('div', { class: 'r' }, h('span', null, r.color ? h('i', { class: 'k', style: 'border-top-color:' + r.color }) : null, r.label), h('b', { text: r.value }))));
+  tipEl.style.display = 'block';
+  const w = tipEl.offsetWidth, hh = tipEl.offsetHeight;
+  let L = x + 14, T = y + 14;
+  if (L + w > window.innerWidth - 8) L = x - w - 14;
+  if (T + hh > window.innerHeight - 8) T = y - hh - 14;
+  tipEl.style.left = Math.max(8, L) + 'px';
+  tipEl.style.top = Math.max(8, T) + 'px';
+}
+function hideTip() { if (tipEl) tipEl.style.display = 'none'; }
+function tipAtEl(el, title, rows) { const r = el.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top, title, rows); }
+
+const ROS = [];
+function clearROS() { while (ROS.length) ROS.pop().disconnect(); }
+
+function chartBox(title, sub, draw, tableFn, legend) {
+  const body = h('div');
+  const tools = h('div', { class: 'tools' });
+  let showTable = false, lastW = 0;
+  const card = h('section', { class: 'card chartbox' }, h('div', { class: 'hd' }, h('div', null, h('h2', { text: title }), sub ? h('p', { class: 'note', text: sub }) : null), tools), legend || null, body);
+  function render() {
+    body.textContent = '';
+    if (showTable) { body.append(tableFn()); return; }
+    const w = Math.max(280, Math.floor(body.clientWidth || 600));
+    draw(body, w);
+  }
+  if (tableFn) {
+    const btn = h('button', { class: 'btn sm', type: 'button', 'aria-pressed': 'false', text: 'Tabela' });
+    btn.addEventListener('click', () => { showTable = !showTable; btn.setAttribute('aria-pressed', String(showTable)); btn.textContent = showTable ? 'Gráfico' : 'Tabela'; render(); });
+    tools.append(btn);
+  }
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => { const w = Math.floor(body.clientWidth); if (w && w !== lastW) { lastW = w; if (!showTable) render(); } });
+    ro.observe(body); ROS.push(ro);
+  } else { setTimeout(render, 0); }
+  return card;
+}
+function simpleTable(head, rows, numCols) {
+  numCols = numCols || [];
+  return h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
+    h('thead', null, h('tr', null, head.map((x, i) => h('th', { class: numCols.indexOf(i) >= 0 ? 'num' : '', text: x })))),
+    h('tbody', null, rows.map(r => h('tr', null, r.map((c, i) => h('td', { class: numCols.indexOf(i) >= 0 ? 'num' : '' }, c)))))));
+}
+function status(kind, label) {
+  const ic = { good: '✓', warn: '!', crit: '✕', idle: '·' }[kind] || '·';
+  return h('span', { class: 'st ' + kind }, h('span', { class: 'ic', 'aria-hidden': 'true', text: ic }), label);
+}
+function tile(label, value, note) {
+  return h('div', { class: 'card tile' }, h('div', { class: 'l', text: label }), h('div', { class: 'v' }, value), note ? h('div', { class: 'd', text: note }) : null);
+}
+function glyph(v) { return h('span', { class: 'sg ' + (v > 0.004 ? 'up' : v < -0.004 ? 'down' : ''), 'aria-hidden': 'true', text: v > 0.004 ? '▲' : v < -0.004 ? '▼' : '•' }); }
+function money(v) { return h('span', null, glyph(v), ' ', brl(v, true)); }
+function empty(msg) { return h('div', { class: 'empty', text: msg }); }
+function inline(s) {
+  const out = []; const re = /\*\*(.+?)\*\*|`(.+?)`/g; let last = 0, m;
+  while ((m = re.exec(s))) { if (m.index > last) out.push(s.slice(last, m.index)); out.push(m[1] != null ? h('b', { text: m[1] }) : h('code', { text: m[2] })); last = re.lastIndex; }
+  if (last < s.length) out.push(s.slice(last));
+  return out;
+}
+function md(text) {
+  const root = h('div', { class: 'md' }); let ul = null;
+  String(text || '').split('\n').forEach(line => {
+    const t = line.trim(); let m;
+    if (!t) { ul = null; return; }
+    if ((m = /^#{1,4}\s+(.*)$/.exec(t))) { ul = null; root.append(h('h4', null, inline(m[1]))); }
+    else if ((m = /^[-*]\s+(.*)$/.exec(t))) { if (!ul) { ul = h('ul'); root.append(ul); } ul.append(h('li', null, inline(m[1]))); }
+    else { ul = null; root.append(h('p', null, inline(t))); }
+  });
+  return root;
+}
+
+/* ============ gráficos (SVG) ============ */
+function niceTicks(min, max, n) {
+  if (min === max) max = min + 1;
+  const step0 = (max - min) / n, mag = Math.pow(10, Math.floor(Math.log10(step0))), norm = step0 / mag;
+  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, t = [];
+  for (let v = lo; v <= hi + step * 0.001; v += step) t.push(+v.toFixed(10));
+  return t;
+}
+function vbarPath(x, y0, wd, y1, r) {
+  const top = Math.min(y0, y1), bot = Math.max(y0, y1), ht = bot - top;
+  if (ht <= 0.3) return '';
+  const rr = Math.min(r, ht, wd / 2);
+  if (y1 <= y0) return 'M' + x + ',' + bot + ' V' + (top + rr) + ' Q' + x + ',' + top + ' ' + (x + rr) + ',' + top + ' H' + (x + wd - rr) + ' Q' + (x + wd) + ',' + top + ' ' + (x + wd) + ',' + (top + rr) + ' V' + bot + ' Z';
+  return 'M' + x + ',' + top + ' H' + (x + wd) + ' V' + (bot - rr) + ' Q' + (x + wd) + ',' + bot + ' ' + (x + wd - rr) + ',' + bot + ' H' + (x + rr) + ' Q' + x + ',' + bot + ' ' + x + ',' + (bot - rr) + ' Z';
+}
+function hbarPath(x0, x1, y, th, r) {
+  const left = Math.min(x0, x1), right = Math.max(x0, x1), wd = right - left;
+  if (wd <= 0.3) return '';
+  const rr = Math.min(r, wd, th / 2), top = y, bot = y + th;
+  if (x1 >= x0) return 'M' + left + ',' + top + ' H' + (right - rr) + ' Q' + right + ',' + top + ' ' + right + ',' + (top + rr) + ' V' + (bot - rr) + ' Q' + right + ',' + bot + ' ' + (right - rr) + ',' + bot + ' H' + left + ' Z';
+  return 'M' + right + ',' + top + ' H' + (left + rr) + ' Q' + left + ',' + top + ' ' + left + ',' + (top + rr) + ' V' + (bot - rr) + ' Q' + left + ',' + bot + ' ' + (left + rr) + ',' + bot + ' H' + right + ' Z';
+}
+function svgX(svg, e, w) { const r = svg.getBoundingClientRect(); return (e.clientX - r.left) * (w / (r.width || w)); }
+
+function drawEquity(body, w, pts, cap0) {
+  if (!pts.length) { body.append(empty('Sem operações no recorte selecionado.')); return; }
+  const H = 240, m = { l: 54, r: 74, t: 14, b: 26 }, iw = w - m.l - m.r, ih = H - m.t - m.b;
+  const vals = pts.map(p => p.v).concat([cap0]);
+  const lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = (hi - lo) * 0.12 || cap0 * 0.01;
+  const ticks = niceTicks(lo - pad, hi + pad, 4), yMin = ticks[0], yMax = ticks[ticks.length - 1];
+  const y = v => m.t + ih - (v - yMin) / (yMax - yMin) * ih;
+  const x = i => pts.length > 1 ? m.l + i / (pts.length - 1) * iw : m.l + iw / 2;
+  const svg = sv('svg', { viewBox: '0 0 ' + w + ' ' + H, role: 'img', 'aria-label': 'Curva de capital ao longo dos pregões' });
+  ticks.forEach(t => svg.append(
+    sv('line', { x1: m.l, x2: w - m.r, y1: y(t), y2: y(t), stroke: 'var(--grid)', 'stroke-width': 1 }),
+    sv('text', { x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)', text: nf(t, 0) })));
+  svg.append(sv('line', { x1: m.l, x2: w - m.r, y1: y(cap0), y2: y(cap0), stroke: 'var(--base)', 'stroke-width': 1.5 }));
+  svg.append(sv('text', { x: w - m.r + 8, y: y(cap0) + 4, 'font-size': 11, fill: 'var(--muted)', text: 'início' }));
+  let d = ''; pts.forEach((p, i) => { d += (i ? ' L' : 'M') + x(i) + ',' + y(p.v); });
+  if (pts.length > 1) svg.append(sv('path', { d: d + ' L' + x(pts.length - 1) + ',' + (m.t + ih) + ' L' + x(0) + ',' + (m.t + ih) + ' Z', fill: 'var(--s1)', opacity: .1 }));
+  svg.append(sv('path', { d: d, fill: 'none', stroke: 'var(--s1)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  const step = Math.max(1, Math.ceil(pts.length / Math.max(2, Math.floor(iw / 70))));
+  pts.forEach((p, i) => { if ((i % step === 0 && (pts.length - 1 - i) >= step * 0.7) || i === pts.length - 1) svg.append(sv('text', { x: x(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle', 'font-size': 11, fill: 'var(--muted)', text: p.label })); });
+  const last = pts.length - 1;
+  svg.append(sv('circle', { cx: x(last), cy: y(pts[last].v), r: 6, fill: 'var(--surface)' }), sv('circle', { cx: x(last), cy: y(pts[last].v), r: 4, fill: 'var(--s1)' }));
+  svg.append(sv('text', { x: x(last) + 11, y: y(pts[last].v) + 4, 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)', text: 'R$ ' + nf(pts[last].v, 0) }));
+  const vl = sv('line', { y1: m.t, y2: m.t + ih, stroke: 'var(--ink2)', 'stroke-width': 1, opacity: 0 });
+  const dot = sv('circle', { r: 4, fill: 'var(--s1)', stroke: 'var(--surface)', 'stroke-width': 2, opacity: 0 });
+  svg.append(vl, dot);
+  let idx = last;
+  function at(i, cx, cy) {
+    idx = Math.max(0, Math.min(pts.length - 1, i));
+    const p = pts[idx]; vl.setAttribute('x1', x(idx)); vl.setAttribute('x2', x(idx)); vl.setAttribute('opacity', 1);
+    dot.setAttribute('cx', x(idx)); dot.setAttribute('cy', y(p.v)); dot.setAttribute('opacity', 1);
+    const rows = [{ color: 'var(--s1)', label: 'Capital', value: brl(p.v) }];
+    if (p.delta != null) rows.push({ label: 'Resultado do dia', value: brl(p.delta, true) });
+    const r = svg.getBoundingClientRect();
+    showTip(cx != null ? cx : r.left + x(idx) * (r.width / w), cy != null ? cy : r.top + y(p.v) * (r.height / H), p.full, rows);
+  }
+  const ov = sv('rect', { x: m.l, y: m.t, width: iw, height: ih, fill: 'transparent', tabindex: 0, 'aria-label': 'Use as setas para percorrer os dias' });
+  ov.addEventListener('pointermove', e => { const px = svgX(svg, e, w); const i = pts.length > 1 ? Math.round((px - m.l) / iw * (pts.length - 1)) : 0; at(i, e.clientX, e.clientY); });
+  ov.addEventListener('pointerleave', () => { vl.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); hideTip(); });
+  ov.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { e.preventDefault(); at(idx - 1); } else if (e.key === 'ArrowRight') { e.preventDefault(); at(idx + 1); } });
+  ov.addEventListener('focus', () => at(idx));
+  ov.addEventListener('blur', () => { vl.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); hideTip(); });
+  svg.append(ov);
+  body.append(svg);
+}
+
+function drawDailyBars(body, w, items) {
+  if (!items.length) { body.append(empty('Sem pregões no recorte selecionado.')); return; }
+  const H = 220, m = { l: 54, r: 10, t: 16, b: 26 }, iw = w - m.l - m.r, ih = H - m.t - m.b;
+  const vs = items.map(i => i.v).concat([0]);
+  const ticks = niceTicks(Math.min.apply(null, vs) * 1.15, Math.max.apply(null, vs) * 1.15 || 1, 4), yMin = ticks[0], yMax = ticks[ticks.length - 1];
+  const y = v => m.t + ih - (v - yMin) / (yMax - yMin) * ih;
+  const svg = sv('svg', { viewBox: '0 0 ' + w + ' ' + H, role: 'img', 'aria-label': 'Resultado líquido por pregão' });
+  ticks.forEach(t => svg.append(
+    sv('line', { x1: m.l, x2: w - m.r, y1: y(t), y2: y(t), stroke: 'var(--grid)', 'stroke-width': 1 }),
+    sv('text', { x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)', text: nf(t, 0) })));
+  svg.append(sv('line', { x1: m.l, x2: w - m.r, y1: y(0), y2: y(0), stroke: 'var(--base)', 'stroke-width': 1.5 }));
+  const band = iw / items.length, bw = Math.min(24, band * 0.7);
+  const maxI = items.reduce((a, b, i) => b.v > items[a].v ? i : a, 0), minI = items.reduce((a, b, i) => b.v < items[a].v ? i : a, 0);
+  const step = Math.max(1, Math.ceil(items.length / Math.max(2, Math.floor(iw / 46))));
+  items.forEach((it, i) => {
+    const cx = m.l + band * i + band / 2, bx = cx - bw / 2;
+    const col = it.v >= 0 ? 'var(--pos)' : 'var(--neg)';
+    const bar = sv('path', { d: vbarPath(bx, y(0), bw, y(it.v), 4), fill: col });
+    const hit = sv('rect', { x: m.l + band * i, y: m.t, width: band, height: ih, fill: 'transparent', tabindex: 0, role: 'img', 'aria-label': it.full + ': ' + brl(it.v, true) });
+    const rows = [{ label: 'Resultado líquido', value: brl(it.v, true) }, { label: 'Operações', value: String(it.n) }];
+    const show = () => { bar.setAttribute('opacity', .75); const r = svg.getBoundingClientRect(); tipAtEl({ getBoundingClientRect: () => ({ left: r.left + cx * (r.width / w), top: r.top + Math.min(y(0), y(it.v)) * (r.height / H), width: 0, height: 0 }) }, it.full, rows); };
+    hit.addEventListener('pointermove', e => { bar.setAttribute('opacity', .75); showTip(e.clientX, e.clientY, it.full, rows); });
+    hit.addEventListener('pointerleave', () => { bar.removeAttribute('opacity'); hideTip(); });
+    hit.addEventListener('focus', show); hit.addEventListener('blur', () => { bar.removeAttribute('opacity'); hideTip(); });
+    svg.append(bar, hit);
+    if (i % step === 0) svg.append(sv('text', { x: cx, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)', text: it.label }));
+    if (items.length > 1 && (i === maxI || i === minI) && Math.abs(it.v) > 0.004) svg.append(sv('text', { x: cx, y: it.v >= 0 ? y(it.v) - 6 : y(it.v) + 14, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: 'var(--ink)', text: nf(it.v, 0) }));
+  });
+  body.append(svg);
+}
+
+function drawHBars(body, w, rows, opts) {
+  opts = opts || {};
+  if (!rows.length) { body.append(empty(opts.empty || 'Sem dados no recorte selecionado.')); return; }
+  const neg = rows.some(r => r.v < 0), labelW = opts.labelW || 112;
+  const L = labelW + (neg ? 56 : 8), R = w - 76, iw = Math.max(60, R - L);
+  const vmin = Math.min(0, Math.min.apply(null, rows.map(r => r.v))), vmax = Math.max(0, Math.max.apply(null, rows.map(r => r.v))) || 1;
+  const px = v => L + (v - vmin) / ((vmax - vmin) || 1) * iw, x0 = px(0);
+  const band = 30, th = 18, H = rows.length * band + 8;
+  const svg = sv('svg', { viewBox: '0 0 ' + w + ' ' + H, role: 'img', 'aria-label': opts.aria || 'Gráfico de barras' });
+  svg.append(sv('line', { x1: x0, x2: x0, y1: 0, y2: H - 4, stroke: 'var(--base)', 'stroke-width': 1.5 }));
+  rows.forEach((r, i) => {
+    const y = i * band + 6, xe = px(r.v);
+    const col = r.color || (r.v >= 0 ? 'var(--pos)' : 'var(--neg)');
+    svg.append(sv('text', { x: labelW - 6, y: y + th / 2 + 4, 'text-anchor': 'end', 'font-size': 12.5, fill: 'var(--ink2)', text: r.label }));
+    const bar = sv('path', { d: hbarPath(x0, xe, y, th, 4), fill: col });
+    const hit = sv('rect', { x: 0, y: y - 4, width: w, height: band, fill: 'transparent', tabindex: 0, role: 'img', 'aria-label': r.label + ': ' + r.text });
+    hit.addEventListener('pointermove', e => { bar.setAttribute('opacity', .75); showTip(e.clientX, e.clientY, r.label, r.tip || [{ label: 'Valor', value: r.text }]); });
+    hit.addEventListener('pointerleave', () => { bar.removeAttribute('opacity'); hideTip(); });
+    hit.addEventListener('focus', () => { const b = hit.getBoundingClientRect(); showTip(b.left + 120, b.top, r.label, r.tip || [{ label: 'Valor', value: r.text }]); });
+    hit.addEventListener('blur', hideTip);
+    svg.append(bar, hit);
+    const right = r.v >= 0;
+    svg.append(sv('text', { x: right ? xe + 7 : xe - 7, y: y + th / 2 + 4, 'text-anchor': right ? 'start' : 'end', 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)', text: r.text }));
+  });
+  body.append(svg);
+}
+/* ============ abas ============ */
+const VIES_TXT = { COMPRA: 'COMPRA', VENDA: 'VENDA', INDECISAO: 'INDECISÃO', INDECISÃO: 'INDECISÃO' };
+function viesBox(dia) {
+  const v = dia && dia.vies ? String(dia.vies).toUpperCase() : null;
+  if (!v) return h('div', { class: 'vies' }, h('div', null, h('div', { class: 'big muted', text: 'Sem viés registrado' }), h('div', { class: 'sub', text: 'Peça a análise pré-abertura para definir o viés do dia.' })));
+  const kind = v === 'COMPRA' ? 'up' : v === 'VENDA' ? 'down' : '';
+  const g = v === 'COMPRA' ? '▲' : v === 'VENDA' ? '▼' : '◆';
+  return h('div', { class: 'vies ' + kind },
+    h('div', { class: 'big' }, h('span', { 'aria-hidden': 'true', text: g + ' ' }), VIES_TXT[v] || v),
+    h('div', null,
+      dia.confianca ? h('span', { class: 'chip strong', text: 'confiança ' + dia.confianca }) : null,
+      dia.invalidacao ? h('div', { class: 'sub', style: 'margin-top:4px' }, h('b', { text: 'Invalida se: ' }), dia.invalidacao) : null));
+}
+function setupLabel(id) {
+  if (!id || id === 'nenhum') return 'sem setup';
+  const s = D.setups.find(x => x.id === id);
+  return s ? id + ' · ' + s.nome : id;
+}
+function marketStatus() {
+  const b = nowIn('America/Sao_Paulo'), wd = pd(b.date).getDay(), hol = D.cfg.feriados || [];
+  const open = wd >= 1 && wd <= 5 && hol.indexOf(b.date) < 0, t = b.time;
+  if (open && t >= '08:55' && t < '09:00') return { kind: 'warn', label: 'Pré-abertura · abre 09:00 BRT / 07:00 AC' };
+  if (open && t >= '09:00' && t < '18:25') return { kind: 'good', label: 'Pregão aberto até 18:25 BRT / 16:25 AC' };
+  if (open && t < '08:55') return { kind: 'idle', label: 'Fechado · abre hoje 09:00 BRT / 07:00 AC' };
+  let d = b.date, k = 0;
+  do { d = addDays(d, 1); k++; const w = pd(d).getDay(); if (w >= 1 && w <= 5 && hol.indexOf(d) < 0) break; } while (k < 14);
+  return { kind: 'idle', label: 'Fechado · abre ' + dow(d) + ' ' + dmy(d) + ' às 09:00 BRT / 07:00 AC' };
+}
+function zonasFor(dia) {
+  if (dia && dia.zonas && dia.zonas.length) return { z: dia.zonas, data: dia.data };
+  for (let i = D.dias.length - 1; i >= 0; i--) if (D.dias[i].zonas && D.dias[i].zonas.length) return { z: D.dias[i].zonas, data: D.dias[i].data };
+  if (D.zonas && D.zonas.length) return { z: D.zonas, data: D.meta.zonas_data || null };
+  return null;
+}
+function zonasTable(list) {
+  const ativos = ['WIN', 'WDO'].filter(a => list.some(z => z.ativo === a));
+  return h('div', null, ativos.map(a => {
+    const zs = list.filter(z => z.ativo === a).sort((x, y) => y.preco - x.preco);
+    return h('div', null, h('h3', { text: a + (D.cfg.ativos[a] && D.cfg.ativos[a].contrato ? ' · ' + D.cfg.ativos[a].contrato : '') }),
+      h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
+        h('thead', null, h('tr', null, h('th', { text: 'Tipo' }), h('th', { class: 'num', text: 'Preço' }), h('th', { text: 'Força' }), h('th', { text: 'Escala' }))),
+        h('tbody', null, zs.map(z => {
+          const topo = z.tipo === 'topo';
+          const w = z.forca === 'forte' ? 'w3' : z.forca === 'medio' || z.forca === 'médio' ? 'w2' : 'w1';
+          return h('tr', null,
+            h('td', null, h('span', { class: 'sw ' + w + (z.htf ? ' dash' : ''), style: 'border-top-color:' + (topo ? 'var(--good)' : 'var(--crit)') }), topo ? '▲ Topo' : '▼ Fundo'),
+            h('td', { class: 'num', text: nf(z.preco, 0) }),
+            h('td', null, h('span', { class: 'chip', text: z.forca })),
+            h('td', { class: 'muted', text: z.htf ? 'longo prazo' : 'intradiária' }));
+        })))));
+  }));
+}
+const OB_COR = { laranja: '#e8833a', azul: '#3b82f6', cinza: '#8b8f97' };
+function obsFor(dia) {
+  if (dia && dia.order_blocks && dia.order_blocks.length) return { z: dia.order_blocks, data: dia.data };
+  for (let i = D.dias.length - 1; i >= 0; i--) if (D.dias[i].order_blocks && D.dias[i].order_blocks.length) return { z: D.dias[i].order_blocks, data: D.dias[i].data };
+  return null;
+}
+function obTable(list) {
+  const ativos = ['WIN', 'WDO'].filter(a => list.some(z => z.ativo === a));
+  return h('div', null, ativos.map(a => {
+    const zs = list.filter(z => z.ativo === a).sort((x, y) => y.de - x.de), d = a === 'WDO' ? 1 : 0;
+    return h('div', null, h('h3', { text: a }),
+      h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
+        h('thead', null, h('tr', null, h('th', { text: 'Região' }), h('th', { class: 'num', text: 'Faixa' }), h('th', { text: 'Origem' }), h('th', { text: 'Status' }), h('th', { text: 'Observação' }))),
+        h('tbody', null, zs.map(z => {
+          const c = OB_COR[z.cor] || 'transparent';
+          return h('tr', null,
+            h('td', null, h('span', { 'aria-hidden': 'true', style: 'display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px;background:' + c + ';border:1px solid ' + (z.cor ? c : 'var(--muted)') }),
+              z.tipo === 'faixa_abertura' ? 'Faixa de abertura (S3)' : z.tipo === 'compra' ? 'OB de compra' : 'OB de venda'),
+            h('td', { class: 'num', text: nf(z.de, d) + '–' + nf(z.ate, d) }),
+            h('td', { class: 'muted', text: z.origem || '—' }),
+            h('td', null, h('span', { class: 'chip', text: z.status || '—' })),
+            h('td', { class: 'muted', text: z.obs || '' }));
+        })))));
+  }));
+}
+function agendaTable(fromDate, max) {
+  const ev = D.agenda.filter(e => e.data >= fromDate).sort((a, b) => (a.data + (a.hora_brt || '')).localeCompare(b.data + (b.hora_brt || ''))).slice(0, max);
+  if (!ev.length) return empty('Sem eventos cadastrados a partir de hoje.');
+  return h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
+    h('thead', null, h('tr', null, h('th', { text: 'Data' }), h('th', { text: 'BRT / AC' }), h('th', { text: 'Evento' }), h('th', { text: 'Peso' }))),
+    h('tbody', null, ev.map(e => h('tr', null,
+      h('td', { class: 'num', text: dow(e.data) + ' ' + dmy(e.data) }),
+      h('td', { class: 'num', text: e.hora_brt ? e.hora_brt + ' / ' + ac(e.hora_brt) : '—' }),
+      h('td', { text: e.evento }),
+      h('td', null, e.peso ? h('span', { class: 'chip' + (e.peso === 'Alto' ? ' strong' : ''), text: e.peso }) : null))))));
+}
+function opsMiniTable(ops) {
+  return simpleTable(['Hora', 'Ativo', 'Dir.', 'Setup', 'Pts', 'Líquido'],
+    ops.map(o => [o.hora_entrada || '—', o.ativo, o.direcao === 'VENDA' ? '▼ Venda' : '▲ Compra', o.setup, nf(o.pontos, o.ativo === 'WDO' ? 1 : 0), money(o.liquido)]), [4, 5]);
+}
+
+function tabHoje() {
+  const root = h('div');
+  const nA = nowIn('America/Rio_Branco'), nB = nowIn('America/Sao_Paulo'), ms = marketStatus();
+  const useDate = state.exemplo ? D.refDate : nA.date;
+  const day = D.days.find(d => d.data === useDate), dia = day && day.dia;
+  root.append(h('div', { class: 'banner' }, h('b', { text: dow(useDate) + ' ' + dmyFull(useDate) }),
+    h('span', { class: 'muted', text: 'Agora ' + nA.time + ' AC · ' + nB.time + ' BRT' }), status(ms.kind, ms.label)));
+  // viés + risco
+  const cap = D.days.length ? D.days[D.days.length - 1].capFim : D.cfg.capital_inicial;
+  const capIni = day ? day.capIni : cap, lim = capIni * D.cfg.stop_diario_pct / 100;
+  const liq = day ? day.liquido : 0, used = Math.max(0, -liq), ratio = lim ? used / lim : 0, nOps = day ? day.ops.length : 0;
+  let rk = 'good', rl = 'Dentro das regras';
+  const metaDia = capIni * D.cfg.meta_diaria_pct / 100, feitoPos = day ? day.posIR : 0;
+  if (ratio >= 1) { rk = 'crit'; rl = 'Limite de perda diário atingido: parar'; }
+  else if (day && day.metaHit) { rk = 'good'; rl = 'Meta de ' + nf(D.cfg.meta_diaria_pct, 1) + '% batida · sem teto de ganho: extras só com setup favorável'; }
+  else if (nOps >= D.cfg.max_ops_dia) { rk = 'warn'; rl = 'Máximo de ' + D.cfg.max_ops_dia + ' operações (extras só depois da meta)'; }
+  else if (ratio >= 0.5) { rk = 'warn'; rl = 'Metade do stop diário usada'; }
+  root.append(h('div', { class: 'grid g2' },
+    h('section', { class: 'card' }, h('h2', { text: 'Viés do dia' }), h('div', { style: 'margin-top:8px' }, viesBox(dia)),
+      dia && dia.plano ? h('div', { style: 'margin-top:10px' }, h('h3', { text: 'Plano' }), md(dia.plano)) : null,
+      dia && dia.resumo_pre ? h('div', null, h('h3', { text: 'Resumo da pré-abertura' }), md(dia.resumo_pre)) : null),
+    h('section', { class: 'card' }, h('h2', { text: 'Risco do dia' }),
+      h('p', { class: 'note', text: 'Capital ' + brl(cap) + ' · limite de perda diário ' + brl(lim) + ' (' + nf(D.cfg.stop_diario_pct, 1) + '%) · risco por operação ' + brl(capIni * D.cfg.risco_por_op_pct / 100) + ' (' + nf(D.cfg.risco_por_op_pct, 1) + '%)' }),
+      h('div', { class: 'meter ' + rk, role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(Math.min(1, ratio) * 100), 'aria-label': 'Stop diário usado' }, h('i', { style: 'width:' + Math.min(100, ratio * 100) + '%' })),
+      h('div', { class: 'out' },
+        h('div', null, 'Resultado de hoje: ', money(liq)),
+        h('div', null, 'Meta líquida do dia (após IR): ' + brl(metaDia) + ' (' + nf(D.cfg.meta_diaria_pct, 1) + '%) · feito ' + brl(feitoPos, true)),
+        h('div', null, 'Operações: ' + nOps + ' de ' + D.cfg.max_ops_dia),
+        h('div', null, status(rk, rl))))));
+  // zonas + agenda
+  const zf = zonasFor(dia);
+  root.append(h('div', { class: 'grid g2' },
+    h('section', { class: 'card' }, h('h2', { text: 'Zonas vigentes' }),
+      h('p', { class: 'note', text: zf ? 'Marcadas no Profit' + (zf.data ? ' · atualizadas em ' + dmyFull(zf.data) : '') + '. Níveis aproximados. Verde ▲ topo, vermelho ▼ fundo; linha mais grossa = zona mais forte; tracejada = longo prazo.' : '' }),
+      zf ? zonasTable(zf.z) : empty('Nenhuma zona cadastrada.')),
+    h('section', { class: 'card' }, h('h2', { text: 'Agenda · próximos eventos' }), h('p', { class: 'note', text: 'Horários em Brasília (BRT) e Acre (AC).' }), agendaTable(useDate, 9))));
+  const of = obsFor(dia);
+  root.append(h('section', { class: 'card' }, h('h2', { text: 'Order Blocks e faixas marcados' }),
+    h('p', { class: 'note', text: of ? 'Retângulos no Profit' + (of.data ? ' · atualizados em ' + dmyFull(of.data) : '') + '. Laranja = OB de venda, azul = OB de compra, cinza = faixa de abertura (S3). Níveis aproximados (leitura visual). OB mitigado sai do gráfico.' : '' }),
+    of ? obTable(of.z) : empty('Nenhum OB cadastrado.')));
+  // checklist + alertas/ops
+  const items = D.cfg.checklist || ['Só opero setup registrado', 'Stop sempre enviado como ordem', 'Parar após 2 stops seguidos', 'Risco por operação dentro do limite'];
+  const chk = h('div');
+  items.forEach((t, i) => {
+    const key = 'dt-chk-' + useDate + '-' + i;
+    const inp = h('input', { type: 'checkbox', id: 'chk' + i });
+    inp.checked = lsGet(key) === '1';
+    inp.addEventListener('change', () => lsSet(key, inp.checked ? '1' : '0'));
+    chk.append(h('label', { class: 'chk', for: 'chk' + i }, inp, h('span', { text: t })));
+  });
+  const al = D.alertas.filter(a => a.data === useDate);
+  root.append(h('div', { class: 'grid g2' },
+    h('section', { class: 'card' }, h('h2', { text: 'Checklist de disciplina' }), h('p', { class: 'note', text: 'Marque antes de abrir o pregão. Fica salvo só neste navegador.' }), chk),
+    h('section', { class: 'card' }, h('h2', { text: 'Alertas e operações de hoje' }),
+      al.length ? simpleTable(['Hora', 'Setup', 'Ativo', 'Nível', 'Executado'], al.map(a => [a.hora_brt || '—', a.setup, a.ativo, a.nivel, a.executado ? 'sim' : 'não'])) : h('p', { class: 'note', text: 'Nenhum alerta registrado hoje.' }),
+      nOps ? h('div', { style: 'margin-top:10px' }, opsMiniTable(day.ops)) : h('p', { class: 'note', text: 'Nenhuma operação registrada hoje.' }))));
+  return root;
+}
+
+function tabPre() {
+  const list = D.dias.filter(d => d.vies || d.pre_texto || d.relatorio || d.resumo_pre).slice().reverse();
+  if (!list.length) return h('div', null, empty('Nenhum relatório pré-abertura registrado ainda. Ele chega às 06:45 (Acre) e é salvo aqui quando você pedir «registrar pré-abertura».'));
+  if (!state.preDate || !list.some(d => d.data === state.preDate)) state.preDate = list[0].data;
+  const cur = list.find(d => d.data === state.preDate);
+  const lst = h('div', { class: 'list card', style: 'padding:6px' }, list.map(d => h('button', { type: 'button', 'aria-current': d.data === state.preDate ? 'true' : 'false', onclick: () => { state.preDate = d.data; render(); } },
+    dow(d.data) + ' ' + dmy(d.data) + ' · ', d.vies ? (VIES_TXT[String(d.vies).toUpperCase()] || d.vies) : 'sem viés')));
+  const det = h('section', { class: 'card' }, h('h2', { text: 'Pré-abertura · ' + dow(cur.data) + ' ' + dmyFull(cur.data) }),
+    h('div', { style: 'margin:10px 0' }, viesBox(cur)),
+    cur.resultado_vies ? h('p', null, h('b', { text: 'Resultado do viés: ' }), cur.resultado_vies) : null,
+    cur.plano ? h('div', null, h('h3', { text: 'Plano do dia' }), md(cur.plano)) : null,
+    cur.pre_texto ? h('div', null, h('h3', { text: 'Relatório' }), md(cur.pre_texto)) : (cur.resumo_pre ? h('div', null, h('h3', { text: 'Resumo' }), md(cur.resumo_pre)) : null),
+    cur.eventos && cur.eventos.length ? h('div', null, h('h3', { text: 'Eventos do dia' }), simpleTable(['BRT / AC', 'Evento', 'Peso'], cur.eventos.map(e => [e.hora_brt + ' / ' + ac(e.hora_brt), e.evento, e.peso || '']))) : null,
+    cur.zonas && cur.zonas.length ? h('div', null, h('h3', { text: 'Zonas do dia' }), zonasTable(cur.zonas)) : null,
+    cur.order_blocks && cur.order_blocks.length ? h('div', null, h('h3', { text: 'Order Blocks e faixas' }), obTable(cur.order_blocks)) : null,
+    cur.licao ? h('div', null, h('h3', { text: 'Lição do dia' }), md(cur.licao)) : null,
+    cur.relatorio ? h('p', { class: 'note', style: 'margin-top:10px' }, 'Arquivo: ', h('a', { href: cur.relatorio, target: '_blank', rel: 'noopener', text: cur.relatorio })) : null);
+  return h('div', { class: 'split' }, lst, det);
+}
+
+function lightbox(src) {
+  const lb = h('div', { class: 'lb', role: 'dialog', 'aria-label': 'Print ampliado', tabindex: 0 }, h('img', { src: src, alt: 'Print ampliado' }));
+  const close = () => { lb.remove(); document.removeEventListener('keydown', esc); };
+  const esc = e => { if (e.key === 'Escape') close(); };
+  lb.addEventListener('click', close); document.addEventListener('keydown', esc);
+  document.body.append(lb); lb.focus();
+}
+function printsGallery(prints) {
+  if (!prints || !prints.length) return h('p', { class: 'note', text: 'Sem prints neste registro.' });
+  return h('div', { class: 'prints' }, prints.map(p => {
+    const fig = h('figure');
+    const img = h('img', { src: p.arquivo, alt: p.legenda || 'print', loading: 'lazy' });
+    img.addEventListener('error', () => { img.replaceWith(h('div', { class: 'miss', text: 'Arquivo não encontrado: ' + p.arquivo })); });
+    img.addEventListener('click', () => lightbox(p.arquivo));
+    fig.append(img, h('figcaption', { text: p.legenda || p.arquivo }));
+    return fig;
+  }));
+}
+function opChart(g) {
+  if (!g || !g.arquivo) return null;
+  const img = h('img', { src: g.arquivo, alt: 'Gráfico da operação: entrada, saída, dados e análise', loading: 'lazy' });
+  img.addEventListener('error', () => { img.replaceWith(h('div', { class: 'miss', text: 'Imagem da operação não encontrada: ' + g.arquivo })); });
+  img.addEventListener('click', () => lightbox(g.arquivo));
+  return h('figure', { class: 'opchart' }, img, h('figcaption', { text: g.legenda || g.arquivo }));
+}
+function opDetail(o) {
+  const a = D.cfg.ativos[o.ativo] || {};
+  const kv = [
+    ['Contrato', (a.contrato || '') + ' · ' + o.contratos + ' contrato(s)'],
+    ['Horário (BRT / AC)', (o.hora_entrada || '—') + ' → ' + (o.hora_saida || '—') + '  /  ' + (o.hora_entrada ? ac(o.hora_entrada) : '—') + ' → ' + (o.hora_saida ? ac(o.hora_saida) : '—')],
+    ['Alvos', (o.alvos || []).length ? o.alvos.join(' · ') : '—'],
+    ['Movimentos do stop', (o.movimentos_stop || []).length ? o.movimentos_stop.join(' → ') : '—'],
+    ['Resultado', 'bruto ' + brl(o.bruto) + ' − custos ' + brl(o.custos) + ' = líquido ' + brl(o.liquido, true) + (o.r != null ? '  (' + sgn(o.r, 2) + ' R)' : '')],
+    ['Motivos da entrada', (o.motivos_entrada || []).length ? h('ul', { style: 'margin:0;padding-left:18px' }, o.motivos_entrada.map(m => h('li', { text: m }))) : '—'],
+    ['Motivo da saída', o.motivo_saida || '—'],
+    ['Contexto HTF', o.contexto_htf || '—'],
+    ['Estado emocional', o.estado_emocional != null ? o.estado_emocional + ' / 5' : '—'],
+    ['Análise do operacional', o.analise || '—'],
+    ['Acertos', (o.acertos || []).length ? h('ul', { style: 'margin:0;padding-left:18px' }, o.acertos.map(m => h('li', { text: m }))) : '—'],
+    ['Erros', (o.erros || []).length ? h('span', null, o.erros.map(e => h('span', { class: 'chip', style: 'margin-right:4px', text: e }))) : 'nenhum'],
+    ['Nota de execução', o.nota_execucao || '—'],
+    ['Observações', o.obs || '—']
+  ];
+  return h('div', null, opChart(o.grafico), h('dl', { class: 'kv' }, kv.map(r => [h('dt', { text: r[0] }), h('dd', null, r[1])])), printsGallery(o.prints));
+}
+function tabDiario() {
+  const ops = fOps().slice().reverse();
+  const root = h('div');
+  const card = h('section', { class: 'card' }, h('div', { class: 'hd' }, h('div', null, h('h2', { text: 'Diário de operações' }), h('p', { class: 'note', text: ops.length + ' operação(ões) no recorte. Clique em uma linha para ver motivos, erros e prints.' }))));
+  if (!ops.length) card.append(empty('Nenhuma operação registrada neste recorte. Use «Ver exemplo» no topo para ver como o diário fica preenchido.'));
+  else {
+    const tb = h('tbody');
+    ops.forEach(o => {
+      const open = state.openOp === o.id;
+      const tr = h('tr', { class: 'click' + (open ? ' open' : ''), tabindex: 0, 'aria-expanded': String(open) },
+        h('td', { text: dow(o.data) + ' ' + dmy(o.data) }), h('td', { class: 'num', text: o.hora_entrada || '—' }), h('td', { text: o.ativo }),
+        h('td', { text: o.direcao === 'VENDA' ? '▼ Venda' : '▲ Compra' }), h('td', null, h('span', { class: 'chip', text: o.setup })),
+        h('td', { class: 'num', text: o.preco_entrada != null ? nf(o.preco_entrada, o.ativo === 'WDO' ? 1 : 0) : '—' }),
+        h('td', { class: 'num', text: o.stop_inicial != null ? nf(o.stop_inicial, o.ativo === 'WDO' ? 1 : 0) : '—' }),
+        h('td', { class: 'num', text: o.preco_saida != null ? nf(o.preco_saida, o.ativo === 'WDO' ? 1 : 0) : '—' }),
+        h('td', { class: 'num', text: nf(o.pontos, o.ativo === 'WDO' ? 1 : 0) }), h('td', { class: 'num' }, money(o.liquido)),
+        h('td', { class: 'num', text: o.r != null ? sgn(o.r, 2) : '—' }));
+      const tog = () => { state.openOp = open ? null : o.id; render(); };
+      tr.addEventListener('click', tog); tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } });
+      tb.append(tr);
+      if (open) tb.append(h('tr', null, h('td', { colspan: 10, style: 'background:var(--hover)' }, opDetail(o))));
+    });
+    card.append(h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
+      h('thead', null, h('tr', null, ['Data', 'Hora', 'Ativo', 'Direção', 'Setup', 'Entrada', 'Stop', 'Saída', 'Pontos', 'Líquido', 'R'].map((x, i) => h('th', { class: [1, 5, 6, 7, 8, 9, 10].indexOf(i) >= 0 ? 'num' : '', text: x })))), tb)));
+  }
+  root.append(card);
+  const al = D.alertas.filter(a => inP(a.data) && !a.executado && (state.ativo === 'todos' || a.ativo === state.ativo) && (state.setup === 'todos' || a.setup === state.setup)).slice().reverse();
+  root.append(h('section', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: 'Setups alertados e não executados' }),
+    h('p', { class: 'note', text: 'Também ensinam: veja o que teria acontecido e por que ficou de fora.' }),
+    al.length ? simpleTable(['Data', 'Hora (BRT)', 'Setup', 'Ativo', 'Resultado hipotético (pts)', 'Observação'], al.map(a => [dmy(a.data), a.hora_brt || '—', a.setup, a.ativo, a.resultado_hipotetico_pontos != null ? sgn(a.resultado_hipotetico_pontos, 0) : '—', a.obs || '']), [4]) : h('p', { class: 'note', text: 'Nenhum no recorte.' })));
+  const semOp = fDays().filter(d => !d.ops.length && d.dia).slice().reverse();
+  root.append(h('section', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: 'Dias sem operação' }),
+    semOp.length ? simpleTable(['Data', 'Motivo'], semOp.map(d => [dow(d.data) + ' ' + dmy(d.data), d.dia.sem_operacao_motivo || '—'])) : h('p', { class: 'note', text: 'Nenhum registrado.' })));
+  return root;
+}
+
+function tabSetups() {
+  const ops = fOps(true), root = h('div'), minOps = D.cfg.criterios_real.min_ops_por_setup;
+  root.append(h('p', { class: 'sub', style: 'margin:0 0 12px', text: 'Um setup só vira «oficial» com pelo menos ' + minOps + ' ocorrências registradas e expectância líquida positiva. Até lá, está em teste.' }));
+  const grid = h('div', { class: 'grid g3' });
+  const list = D.setups.concat(ops.some(o => o.setup === 'nenhum') ? [{ id: 'nenhum', nome: 'Operações sem setup', status: 'fora do plano', resumo: 'Entradas fora dos setups registrados.' }] : []);
+  list.forEach(s => {
+    const so = ops.filter(o => o.setup === s.id), st = stats(so, D.cfg.capital_inicial);
+    const al = D.alertas.filter(a => a.setup === s.id && inP(a.data)), ex = al.filter(a => a.executado).length;
+    const prog = Math.min(1, st.n / minOps);
+    grid.append(h('section', { class: 'card' },
+      h('div', { class: 'hd' }, h('div', null, h('h2', { text: s.id === 'nenhum' ? s.nome : s.id + ' · ' + s.nome }), h('span', { class: 'chip', text: String(s.status || 'em teste').replace('_', ' ') }))),
+      s.resumo ? h('p', { class: 'note', text: s.resumo }) : null,
+      h('div', { class: 'meter', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': minOps, 'aria-valuenow': st.n, 'aria-label': 'Ocorrências registradas' }, h('i', { style: 'width:' + prog * 100 + '%' })),
+      h('p', { class: 'note', style: 'margin-top:4px', text: st.n + ' de ' + minOps + ' ocorrências' }),
+      simpleTable(['Métrica', 'Valor'], [
+        ['Taxa de acerto', pct(st.n ? st.wins / st.n * 100 : null)], ['Fator de lucro', st.pf == null ? '—' : st.pf === Infinity ? '∞' : nf(st.pf, 2)],
+        ['Payoff', st.payoff == null ? '—' : nf(st.payoff, 2)], ['Expectância (R)', st.expR == null ? '—' : sgn(st.expR, 2) + ' R'],
+        ['Resultado líquido', money(st.liquido)], ['Alertas / executados', al.length + ' / ' + ex]], [1])));
+  });
+  root.append(grid.children.length ? grid : empty('Nenhum setup cadastrado.'));
+  return root;
+}
+
+function tabStats() {
+  const ops = fOps(), root = h('div'), cap0 = D.cfg.capital_inicial, st = stats(ops, cap0);
+  root.append(h('div', { class: 'grid tiles' },
+    tile('Resultado líquido', st.n ? money(st.liquido) : '—', st.n ? pct(st.liquido / cap0 * 100, 2) + ' do capital inicial' : 'sem operações'),
+    tile('Operações', String(st.n), st.n ? st.wins + ' ganhos · ' + st.losses + ' perdas' : ''),
+    tile('Taxa de acerto', pct(st.winRate), st.payoff != null ? 'payoff ' + nf(st.payoff, 2) : ''),
+    tile('Fator de lucro', st.pf == null ? '—' : st.pf === Infinity ? '∞' : nf(st.pf, 2), 'meta ≥ ' + nf(D.cfg.criterios_real.fator_lucro, 1)),
+    tile('Expectância', st.expR == null ? '—' : sgn(st.expR, 2) + ' R', st.exp != null ? brl(st.exp, true) + ' por operação' : ''),
+    tile('Drawdown máx.', pct(st.ddPct), brl(st.dd) + ' · maior sequência de perdas: ' + st.maxLoss)));
+  if (!st.n) { root.append(empty('Ainda não há operações neste recorte. Use «Ver exemplo» no topo para ver os gráficos preenchidos.')); }
+  // curva
+  const byDay = agg(ops, o => o.data), keys = Object.keys(byDay).sort();
+  let cap = cap0; const pts = [{ label: 'início', full: 'Capital inicial', v: cap0 }];
+  keys.forEach(k => { const dl = sum(byDay[k].map(o => o.liquido)); cap += dl; pts.push({ label: dmy(k), full: dow(k) + ' ' + dmyFull(k), v: cap, delta: dl }); });
+  const dailyItems = keys.map(k => ({ label: dmy(k), full: dow(k) + ' ' + dmyFull(k), v: sum(byDay[k].map(o => o.liquido)), n: byDay[k].length }));
+  root.append(h('div', { class: 'grid g2' },
+    chartBox('Curva de capital', 'Capital ao fim de cada pregão (recorte selecionado). Linha de base = capital inicial.', (b, w) => drawEquity(b, w, st.n ? pts : [], cap0),
+      () => simpleTable(['Data', 'Capital', 'Resultado do dia'], pts.map(p => [p.full, brl(p.v), p.delta != null ? brl(p.delta, true) : '—']), [1, 2])),
+    chartBox('Resultado por pregão', 'Líquido (após custos). Barra para cima = ganho; para baixo = perda.', (b, w) => drawDailyBars(b, w, dailyItems),
+      () => simpleTable(['Data', 'Operações', 'Líquido'], dailyItems.map(i => [i.full, String(i.n), brl(i.v, true)]), [1, 2]))));
+  // por hora
+  const byH = agg(ops.filter(o => o.hora_entrada), o => o.hora_entrada.slice(0, 2));
+  const hourRows = Object.keys(byH).sort().map(k => { const g = byH[k], s2 = stats(g, cap0); return { label: k + 'h BRT', v: s2.liquido, text: nf(s2.liquido, 0), tip: [{ label: 'Líquido', value: brl(s2.liquido, true) }, { label: 'Operações', value: String(g.length) }, { label: 'Acerto', value: pct(s2.winRate, 0) }] }; });
+  // erros
+  const errM = {}; ops.forEach(o => (o.erros || []).forEach(e => { const x = errM[e] = errM[e] || { n: 0, perda: 0 }; x.n++; if (o.liquido < 0) x.perda += o.liquido; }));
+  const errRows = Object.keys(errM).sort((a, b) => errM[b].n - errM[a].n).map(k => ({ label: k, v: errM[k].n, text: String(errM[k].n), color: 'var(--violet)', tip: [{ label: 'Ocorrências', value: String(errM[k].n) }, { label: 'Perda associada', value: brl(errM[k].perda, true) }] }));
+  // por setup
+  const bySetup = agg(ops, o => o.setup);
+  const setupRows = Object.keys(bySetup).sort().map(k => { const g = bySetup[k], s2 = stats(g, cap0), v = s2.expR != null ? s2.expR : 0; return { label: k + ' (n=' + g.length + ')', v: v, text: sgn(v, 2) + ' R', tip: [{ label: 'Expectância', value: sgn(v, 2) + ' R' }, { label: 'Resultado líquido', value: brl(s2.liquido, true) }, { label: 'Acerto', value: pct(s2.winRate, 0) }] }; });
+  root.append(h('div', { class: 'grid g3' },
+    chartBox('Resultado por horário de entrada', 'Soma do líquido por hora (BRT). Hipóteses de janela só valem com amostra.', (b, w) => drawHBars(b, w, hourRows, { labelW: 70, aria: 'Resultado por horário' }), () => simpleTable(['Hora', 'Líquido'], hourRows.map(r => [r.label, brl(r.v, true)]), [1])),
+    chartBox('Expectância por setup', 'Média em múltiplos de risco (R) por operação.', (b, w) => drawHBars(b, w, setupRows, { labelW: 96, aria: 'Expectância por setup' }), () => simpleTable(['Setup', 'Expectância (R)'], setupRows.map(r => [r.label, r.text]), [1])),
+    chartBox('Erros mais frequentes', 'Quantas vezes cada erro apareceu.', (b, w) => drawHBars(b, w, errRows, { labelW: 130, aria: 'Erros mais frequentes', empty: 'Nenhum erro registrado no recorte.' }), () => simpleTable(['Erro', 'Ocorrências'], errRows.map(r => [r.label, r.text]), [1]))));
+  root.append(calendarCard());
+  return root;
+}
+function calendarCard() {
+  const ref = state.calMonth || D.refDate.slice(0, 7);
+  const y = +ref.slice(0, 4), m = +ref.slice(5, 7) - 1;
+  const first = new Date(y, m, 1, 12), last = new Date(y, m + 1, 0, 12);
+  const map = {}; D.days.forEach(d => { map[d.data] = d; });
+  const maxAbs = Math.max.apply(null, [1].concat(D.days.filter(d => d.data.slice(0, 7) === ref).map(d => Math.abs(d.liquido))));
+  const cal = h('div', { class: 'cal' }, ['seg', 'ter', 'qua', 'qui', 'sex'].map(x => h('div', { class: 'h', text: x })));
+  let startOff = (first.getDay() + 6) % 7; // seg=0
+  if (startOff > 4) startOff = 0;
+  for (let i = 0; i < startOff; i++) cal.append(h('div'));
+  for (let d = 1; d <= last.getDate(); d++) {
+    const dt = new Date(y, m, d, 12), wd = dt.getDay();
+    if (wd === 0 || wd === 6) continue;
+    const key = iso(dt), rec = map[key], hol = (D.cfg.feriados || []).indexOf(key) >= 0;
+    const c = h('div', { class: 'c' + (hol ? ' off' : ''), tabindex: rec && rec.ops.length ? 0 : null }, h('span', { text: String(d) }));
+    if (hol) c.append(h('b', { class: 'muted', text: 'B3 fechada' }));
+    else if (rec && rec.ops.length) {
+      const k = Math.min(60, 12 + Math.abs(rec.liquido) / maxAbs * 48);
+      c.style.background = 'color-mix(in oklab, ' + (rec.liquido >= 0 ? 'var(--pos)' : 'var(--neg)') + ' ' + k + '%, var(--neutral))';
+      c.append(h('b', { text: (rec.liquido >= 0 ? '▲ ' : '▼ ') + nf(Math.abs(rec.liquido), 0) }));
+      const rows = [{ label: 'Líquido', value: brl(rec.liquido, true) }, { label: 'Operações', value: String(rec.ops.length) }];
+      if (rec.dia && rec.dia.vies) rows.push({ label: 'Viés', value: rec.dia.vies + (rec.dia.resultado_vies ? ' · ' + rec.dia.resultado_vies : '') });
+      c.addEventListener('pointermove', e => showTip(e.clientX, e.clientY, dow(key) + ' ' + dmyFull(key), rows));
+      c.addEventListener('pointerleave', hideTip); c.addEventListener('focus', () => tipAtEl(c, dow(key) + ' ' + dmyFull(key), rows)); c.addEventListener('blur', hideTip);
+    } else if (rec && rec.dia) c.append(h('b', { class: 'muted', text: 'sem op.' }));
+    cal.append(c);
+  }
+  const go = n => { const dd = new Date(y, m + n, 1, 12); state.calMonth = dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0'); render(); };
+  return h('section', { class: 'card' }, h('div', { class: 'hd' }, h('div', null, h('h2', { text: 'Calendário de resultados · ' + MONTHS[m] + ' ' + y }), h('p', { class: 'note', text: 'Cada dia mostra o líquido (▲ ganho, ▼ perda). Cor mais forte = resultado maior em módulo.' })),
+    h('div', { class: 'tools', style: 'display:flex;gap:6px' }, h('button', { class: 'btn sm', type: 'button', onclick: () => go(-1), 'aria-label': 'Mês anterior', text: '‹' }), h('button', { class: 'btn sm', type: 'button', onclick: () => go(1), 'aria-label': 'Próximo mês', text: '›' }))), cal);
+}
+function tabGer() {
+  const root = h('div'), cfg = D.cfg, cap0 = cfg.capital_inicial;
+  const days = D.days.filter(d => inP(d.data));
+  const months = Array.from(new Set(D.days.map(d => d.data.slice(0, 7)))).sort();
+  const mKey = (state.gerMonth && months.indexOf(state.gerMonth) >= 0) ? state.gerMonth : (months.length ? months[months.length - 1] : D.refDate.slice(0, 7));
+  const capNow = D.days.length ? D.days[D.days.length - 1].capFim : cap0;
+  // parâmetros
+  const A = cfg.ativos;
+  root.append(h('section', { class: 'card', style: 'margin-bottom:14px' }, h('h2', { text: 'Parâmetros de risco' }),
+    h('p', { class: 'note', text: 'Valores de partida (editáveis em data/diario.js). Servem para a demo e, se aprovada, para o início da conta real.' }),
+    h('div', { class: 'grid tiles', style: 'margin:0' },
+      tile('Capital inicial', brl(cap0), 'atual: ' + brl(capNow) + ' · reinvestido ' + cfg.reinvestir_meses + ' meses, sem retiradas'),
+      tile('Meta diária líquida', nf(cfg.meta_diaria_pct, 1) + '%', brl(capNow * cfg.meta_diaria_pct / 100) + ' · após corretagem, taxas, IR e IRRF'),
+      tile('Limite de perda diário', nf(cfg.stop_diario_pct, 1) + '%', brl(capNow * cfg.stop_diario_pct / 100) + ' · atingiu, para o dia'),
+      tile('Stop mensal', nf(cfg.stop_mensal_pct, 1) + '%', brl(capNow * cfg.stop_mensal_pct / 100) + ' · voltar à demo'),
+      tile('Risco por operação', nf(cfg.risco_por_op_pct, 1) + '%', brl(capNow * cfg.risco_por_op_pct / 100) + ' (1 R)'),
+      tile('Máx. operações/dia', String(cfg.max_ops_dia), 'sem teto de ganho · extras só após a meta, com setup favorável'),
+      tile('Custo por contrato', brl(A.WIN.custo_contrato) + ' / ' + brl(A.WDO.custo_contrato), 'WIN / WDO · ponto ' + brl(A.WIN.ponto) + ' / ' + brl(A.WDO.ponto)))));
+  // o que a meta exige
+  const irfr = cfg.ir_pct / 100, metaLiq = capNow * cfg.meta_diaria_pct / 100, brutoNec = metaLiq / (1 - irfr), r1 = capNow * cfg.risco_por_op_pct / 100;
+  const reqRows = [];
+  [['WIN', [1, 2, 5, 10]], ['WDO', [1, 2]]].forEach(g => g[1].forEach(n => {
+    const a = A[g[0]], custoDia = (a.custo_contrato || 0) * n * cfg.max_ops_dia, ptsDia = (brutoNec + custoDia) / (a.ponto * n), stopPts = (r1 - (a.custo_contrato || 0) * n) / (a.ponto * n);
+    reqRows.push([g[0], String(n), nf(ptsDia, g[0] === 'WDO' ? 1 : 0) + ' pts', stopPts > 0 ? nf(stopPts, g[0] === 'WDO' ? 1 : 0) + ' pts' : 'não cabe']);
+  }));
+  root.append(h('section', { class: 'card', style: 'margin-bottom:14px' }, h('h2', { text: 'O que a meta diária exige' }),
+    h('p', { class: 'note', text: 'Meta líquida ' + brl(metaLiq) + '/dia (' + nf(cfg.meta_diaria_pct, 1) + '% de ' + brl(capNow) + '). Com IR de ' + nf(cfg.ir_pct, 0) + '% sobre o ganho (o IRRF de ' + nf(cfg.irrf_pct, 0) + '% é antecipação do IR, não custo extra), o bruto após custos precisa ser ' + brl(brutoNec) + ' = ' + nf(brutoNec / r1, 1) + ' R por dia (1 R = ' + brl(r1) + '). Pontos por dia já somam ' + cfg.max_ops_dia + ' operações de custo.' }),
+    simpleTable(['Ativo', 'Contratos', 'Pontos/dia necessários (bruto)', 'Stop que cabe em 1 R'], reqRows, [1, 2, 3])));
+  // mês
+  const sel = h('select', { 'aria-label': 'Mês', onchange: e => { state.gerMonth = e.target.value; render(); } }, (months.length ? months : [mKey]).map(k => h('option', { value: k, selected: k === mKey, text: MONTHS[+k.slice(5) - 1] + ' ' + k.slice(0, 4) })));
+  const md2 = D.days.filter(d => d.data.slice(0, 7) === mKey);
+  const mOps = [].concat.apply([], md2.map(d => d.ops));
+  const capIniM = md2.length ? md2[0].capIni : cap0;
+  const sm = stats(mOps, capIniM);
+  const lossM = sm.liquido < 0 ? -sm.liquido / capIniM * 100 : 0;
+  const irrf = cfg.irrf_pct / 100 * sum(md2.map(d => Math.max(0, d.liquido))), ir = cfg.ir_pct / 100 * Math.max(0, sm.liquido), darf = Math.max(0, ir - irrf);
+  const stopM = lossM >= cfg.stop_mensal_pct;
+  root.append(h('section', { class: 'card', style: 'margin-bottom:14px' },
+    h('div', { class: 'hd' }, h('div', null, h('h2', { text: 'Relatório mensal' }), h('p', { class: 'note', text: 'Um pregão por linha. Capital sequencial a partir do capital inicial.' })), sel),
+    md2.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
+      h('thead', null, h('tr', null, ['Data', 'Capital inicial', 'Ops', 'Pts WIN', 'Pts WDO', 'Bruto', 'Custos', 'Líquido', '% capital', 'Capital final', 'Meta ' + nf(cfg.meta_diaria_pct, 1) + '%', 'Limite de perda', 'Regras', 'Obs.'].map((x, i) => h('th', { class: i > 0 && i < 10 ? 'num' : '', text: x })))),
+      h('tbody', null, md2.map(d => h('tr', null,
+        h('td', { text: dow(d.data) + ' ' + dmy(d.data) }), h('td', { class: 'num', text: brl(d.capIni) }), h('td', { class: 'num' }, d.extras > 0 ? status(d.extrasOk ? 'good' : 'crit', d.ops.length + ' (+' + d.extras + ')') : String(d.ops.length)),
+        h('td', { class: 'num', text: d.ops.length ? nf(d.ptsWIN, 0) : '—' }), h('td', { class: 'num', text: d.ops.length ? nf(d.ptsWDO, 1) : '—' }),
+        h('td', { class: 'num', text: d.ops.length ? brl(d.bruto) : '—' }), h('td', { class: 'num', text: d.ops.length ? brl(d.custos) : '—' }),
+        h('td', { class: 'num' }, d.ops.length ? money(d.liquido) : '—'), h('td', { class: 'num', text: d.ops.length ? sgn(d.pct, 2) + '%' : '—' }), h('td', { class: 'num', text: brl(d.capFim) }),
+        h('td', null, !d.ops.length ? h('span', { class: 'muted', text: '—' }) : d.metaHit ? status('good', 'batida') : status('warn', sgn(d.posIR / d.capIni * 100, 1) + '%')),
+        h('td', null, !d.ops.length ? h('span', { class: 'muted', text: '—' }) : d.violou ? status('crit', 'violou') : d.stopHit ? status('warn', 'atingido') : status('good', 'ok')),
+        h('td', null, d.seguiu == null ? h('span', { class: 'muted', text: '—' }) : d.seguiu ? status('good', 'sim') : status('crit', 'não')),
+        h('td', { text: (d.dia && d.dia.notas) || '' })))))) : empty('Sem pregões neste mês ainda.'),
+    h('div', { class: 'grid tiles', style: 'margin:14px 0 0' },
+      tile('Lucro líquido do mês', mOps.length ? money(sm.liquido) : '—', mOps.length ? pct(sm.liquido / capIniM * 100, 2) + ' do capital do mês' : ''),
+      tile('Acerto · payoff', mOps.length ? pct(sm.winRate, 0) + ' · ' + (sm.payoff == null ? '—' : nf(sm.payoff, 2)) : '—', mOps.length ? sm.wins + ' ganhos · ' + sm.losses + ' perdas' : ''),
+      tile('Fator de lucro', sm.pf == null ? '—' : sm.pf === Infinity ? '∞' : nf(sm.pf, 2), sm.expR != null ? 'expectância ' + sgn(sm.expR, 2) + ' R' : ''),
+      tile('Drawdown máx.', mOps.length ? pct(sm.ddPct) : '—', 'sequência de perdas: ' + sm.maxLoss),
+      tile('Dias no limite de perda', String(md2.filter(d => d.stopHit).length), md2.filter(d => d.violou).length + ' violação(ões)'),
+      tile('Dias com meta batida', mOps.length ? md2.filter(d => d.metaHit).length + ' de ' + md2.filter(d => d.ops.length).length : '—', 'meta líquida de ' + nf(cfg.meta_diaria_pct, 1) + '% ao dia'),
+      tile('Líquido pós-IR (est.)', mOps.length ? money(sm.liquido > 0 ? sm.liquido - ir : sm.liquido) : '—', 'após custos e IR de ' + nf(cfg.ir_pct, 0) + '%'),
+      tile('Aderência', mOps.length ? pct(sm.seguiu, 0) : '—', 'meta ≥ ' + cfg.criterios_real.aderencia_pct + '%'),
+      tile('Custos do mês', brl(sum(mOps.map(o => o.custos))), 'corretagem + taxas'),
+      tile('IR estimado (day trade)', mOps.length ? brl(darf) : '—', 'simplificado: 20% do líquido − IRRF ' + brl(irrf) + '; sem compensar meses anteriores')),
+    h('div', { class: 'out' }, mOps.length ? (stopM ? status('crit', 'Stop mensal de ' + nf(cfg.stop_mensal_pct, 1) + '% atingido: voltar à demo e revisar') : status('good', 'Stop mensal respeitado (perda ' + nf(lossM, 1) + '% de ' + nf(cfg.stop_mensal_pct, 1) + '%)')) : null)));
+  // curva
+  const pts = [{ label: 'início', full: 'Capital inicial', v: cap0 }];
+  days.filter(d => d.ops.length).forEach(d => pts.push({ label: dmy(d.data), full: dow(d.data) + ' ' + dmyFull(d.data), v: d.capFim, delta: d.liquido }));
+  const hasOps = pts.length > 1;
+  root.append(h('div', { class: 'grid g2' },
+    chartBox('Curva de capital', 'Todos os ativos e setups (esta aba ignora esses dois filtros).', (b, w) => drawEquity(b, w, hasOps ? pts : [], cap0), () => simpleTable(['Data', 'Capital', 'Resultado do dia'], pts.map(p => [p.full, brl(p.v), p.delta != null ? brl(p.delta, true) : '—']), [1, 2])),
+    calcCard(capNow)));
+  // projeção com reinvestimento
+  const dm = cfg.dias_uteis_mes || 21, meses = [1, 2, 3, 6, 12], rates = [cfg.meta_diaria_pct, 1, 0.5, 0.25].filter((r, i, arr) => arr.indexOf(r) === i);
+  const big = v => v >= 1e9 ? 'R$ ' + nf(v / 1e9, 1) + ' bi' : v >= 1e6 ? 'R$ ' + nf(v / 1e6, 1) + ' mi' : brl(v);
+  root.append(h('section', { class: 'card', style: 'margin-bottom:14px' }, h('h2', { text: 'Projeção com reinvestimento (não é promessa)' }),
+    h('p', { class: 'note', text: 'Capital atual ' + brl(capNow) + ', resultado líquido diário constante × ' + dm + ' pregões por mês, todo o capital reaproveitado e sem retiradas durante ' + cfg.reinvestir_meses + ' meses. A primeira linha é a meta do projeto em números: mostra o que ela exige, não o que se espera. Na prática, margem, liquidez e tamanho do contrato limitam o crescimento muito antes.' }),
+    simpleTable(['Líquido por dia'].concat(meses.map(n => 'Mês ' + n)), rates.map(r => [nf(r, r % 1 ? 2 : 1).replace(',0', '') + '%' + (r === cfg.meta_diaria_pct ? ' (meta)' : '')].concat(meses.map(n => big(capNow * Math.pow(1 + r / 100, dm * n))))), [1, 2, 3, 4, 5])));
+  // critérios
+  const cr = criterios();
+  root.append(h('section', { class: 'card' }, h('h2', { text: 'Critérios para abrir a conta real' }),
+    h('p', { class: 'note', text: 'Todos precisam estar ✓ ao fim da demo. Se não estiverem, adiar a conta real é um bom resultado, não um fracasso.' }),
+    h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', { text: 'Critério' }), h('th', { text: 'Meta' }), h('th', { text: 'Atual' }), h('th', { text: 'Situação' }))),
+      h('tbody', null, cr.map(c => h('tr', null, h('td', { text: c.t }), h('td', { text: c.meta }), h('td', { text: c.atual }), h('td', null, c.st === 'idle' ? status('idle', 'sem dados') : c.ok ? status('good', 'atendido') : status('warn', 'em andamento')))))))));
+  return root;
+}
+function calcCard(capNow) {
+  const cfg = D.cfg, out = h('div', { class: 'out', 'aria-live': 'polite' });
+  const selA = h('select', { id: 'c-ativo' }, h('option', { value: 'WIN', text: 'WIN' }), h('option', { value: 'WDO', text: 'WDO' }));
+  const inE = h('input', { type: 'number', id: 'c-ent', value: '169000', step: 'any', inputmode: 'decimal' });
+  const inS = h('input', { type: 'number', id: 'c-stop', value: '168850', step: 'any', inputmode: 'decimal' });
+  const inQ = h('input', { type: 'number', id: 'c-q', value: '1', min: '1', step: '1', inputmode: 'numeric' });
+  function calc() {
+    const a = cfg.ativos[selA.value], ent = parseFloat(inE.value), stp = parseFloat(inS.value), q = Math.max(1, parseInt(inQ.value, 10) || 1);
+    out.textContent = '';
+    if (!isFinite(ent) || !isFinite(stp) || ent === stp) { out.append(h('div', { class: 'muted', text: 'Informe entrada e stop diferentes.' })); return; }
+    const pts = Math.abs(ent - stp), perC = pts * a.ponto + a.custo_contrato, risco = perC * q, lim = capNow * cfg.risco_por_op_pct / 100;
+    const maxC = Math.floor(lim / perC);
+    let k = 'good', l = 'Dentro do limite de risco';
+    if (risco > lim * 1.5) { k = 'crit'; l = 'Acima do limite: reduza contratos ou não opere'; } else if (risco > lim) { k = 'warn'; l = 'Um pouco acima do limite'; }
+    out.append(
+      h('div', null, 'Stop: ', h('b', { text: nf(pts, selA.value === 'WDO' ? 1 : 0) + ' pontos' }), ' · risco ', h('b', { text: brl(risco) }), ' (' + nf(risco / capNow * 100, 2) + '% do capital)'),
+      h('div', null, 'Limite por operação: ' + brl(lim) + ' (' + nf(cfg.risco_por_op_pct, 1) + '%)'),
+      h('div', null, maxC >= 1 ? 'Contratos máximos dentro do limite: ' + maxC : 'Com 1 contrato o risco já passa do limite: o stop lógico não cabe, então não opera.'),
+      h('div', null, 'Alvo de 2R: ' + nf(pts * 2, selA.value === 'WDO' ? 1 : 0) + ' pontos → ' + brl(pts * 2 * a.ponto * q - a.custo_contrato * q, true) + ' líquido'),
+      h('div', null, status(k, l)));
+  }
+  [selA, inE, inS, inQ].forEach(el => el.addEventListener('input', calc));
+  selA.addEventListener('change', () => { if (selA.value === 'WDO') { inE.value = '5500'; inS.value = '5497'; } else { inE.value = '169000'; inS.value = '168850'; } calc(); });
+  calc();
+  return h('section', { class: 'card' }, h('h2', { text: 'Calculadora de posição' }), h('p', { class: 'note', text: 'O stop vem da estrutura; o tamanho vem do stop. Se não cabe, não opera.' }),
+    h('div', { class: 'calc' }, h('label', null, 'Ativo', selA), h('label', null, 'Entrada', inE), h('label', null, 'Stop', inS), h('label', null, 'Contratos', inQ)), out);
+}
+
+const GLOSSARIO = [
+  ['Swing high / low', 'Topo ou fundo local: vela cuja máxima (mínima) supera as 2–3 velas de cada lado. Base da leitura de estrutura.'],
+  ['BOS (Break of Structure)', 'Fechamento além do último swing a favor da tendência. Só o pavio além do swing é sweep, não BOS.'],
+  ['CHoCH / MSS', 'Primeiro fechamento além do último swing contra a tendência: sinal de possível mudança de caráter.'],
+  ['Liquidez (BSL / SSL)', 'Ordens acumuladas acima de topos (buy-side) e abaixo de fundos (sell-side). O preço tende a buscá-las.'],
+  ['EQH / EQL, PDH / PDL, PWH / PWL', 'Topos e fundos iguais; máxima/mínima do dia anterior; máxima/mínima da semana anterior.'],
+  ['Sweep de liquidez', 'Pavio além de uma liquidez e fechamento de volta dentro em 1–3 velas.'],
+  ['Inducement', 'Movimento que atrai participantes para o lado errado antes da ação principal.'],
+  ['Displacement', 'Movimento impulsivo (corpo grande, pouco pavio), geralmente deixando FVG.'],
+  ['Order Block (OB)', 'Última vela contrária antes do displacement que quebrou a estrutura. Zona de possível reação.'],
+  ['FVG / Imbalance', 'Três velas em que a máxima da 1ª fica abaixo da mínima da 3ª (alta), ou o inverso. O 50% do intervalo costuma reagir.'],
+  ['Breaker', 'Order block que falhou e foi rompido; passa a agir como zona do outro lado.'],
+  ['Premium / Discount', 'Acima / abaixo de 50% do range relevante. Compras buscam discount; vendas, premium.'],
+  ['Mitigação', 'Retorno do preço a uma zona (OB/FVG) para equilibrar ordens. A zona é considerada mitigada quando o preço fecha através dela.'],
+  ['Top-down', 'Diário/60min definem viés e zonas; 15min a estrutura; 5min a execução.']
+];
+function extLink(href, text) { return h('a', { class: 'ext', href: href, target: '_blank', rel: 'noopener noreferrer', text: text }); }
+function videoRow(v) {
+  return h('li', { class: 'vid' }, extLink(v.url, v.titulo),
+    h('div', { class: 'sub' }, [v.canal, v.foco].filter(Boolean).join(' · ')),
+    v.conferido === false ? h('div', { class: 'sub' }, h('span', { class: 'chip warn', text: 'link não conferido' }), ' ', v.obs || '') : (v.obs ? h('div', { class: 'sub', text: v.obs }) : null));
+}
+function cursoCard(C) {
+  const done = D.estudos.filter(e => e.status === 'concluida').length;
+  return h('section', { class: 'card' },
+    h('div', { class: 'hd', style: 'flex-wrap:wrap' }, h('div', { style: 'flex:1 1 260px;min-width:0' }, h('h2', { text: C.nome || 'Curso SMC' }), h('p', { class: 'note', text: C.descricao || '' })),
+      h('span', { class: 'chip strong', text: done + ' de ' + D.estudos.length + ' semanas concluídas' })),
+    C.material ? h('p', { class: 'sub' }, h('b', { text: 'Material: ' }), (C.material.titulo || '') + ' · ' + (C.material.autor || '') + (C.material.paginas ? ' · ' + C.material.paginas + ' págs.' : '') + (C.material.nota ? ' ' + C.material.nota : '')) : null,
+    (C.metodo || []).length ? [h('h3', { text: 'Ciclo de cada semana' }), h('ul', { class: 'steps' }, C.metodo.map(m => h('li', null, h('b', { text: m[0] }), m[1])))] : null,
+    (C.regras || []).length ? [h('h3', { text: 'Regras do curso' }), h('ul', { class: 'notes' }, C.regras.map(r => h('li', { text: r })))] : null,
+    (C.avisos || []).length ? h('details', { class: 'gl' }, h('summary', { text: 'Avisos sobre a apostila e os vídeos (' + C.avisos.length + ')' }), h('ul', { class: 'notes' }, C.avisos.map(a => h('li', { text: a })))) : null,
+    (C.series || []).length ? h('details', { class: 'gl' }, h('summary', { text: 'Séries completas para consulta (' + C.series.length + ')' }), h('ul', { class: 'vids', style: 'margin-top:8px' }, C.series.map(videoRow))) : null);
+}
+function weekBlock(e) {
+  const icon = s => s === 'concluida' ? '✓' : s === 'em_andamento' ? '▶' : '';
+  const sttxt = s => s === 'concluida' ? 'concluída' : s === 'em_andamento' ? 'em andamento' : 'pendente';
+  const vids = e.videos || [];
+  const body = h('div', { class: 'body' });
+  if (e.regra_apostila) body.append(h('p', { class: 'rule' }, h('b', { text: 'Da apostila: ' }), e.regra_apostila));
+  if ((e.apostila || []).length) body.append(h('h4', { text: 'Ler na apostila' }), h('div', { class: 'pg' }, e.apostila.map(a => [h('span', { class: 'chip strong', text: 'p. ' + a.pag }), h('span', { text: a.cap })])));
+  if ((e.conceitos || []).length) body.append(h('h4', { text: 'Conceitos' }), h('div', { class: 'chips' }, e.conceitos.map(c => h('span', { class: 'chip', text: c }))));
+  if (vids.length) body.append(h('h4', { text: 'Vídeos de reforço' }), h('ul', { class: 'vids' }, vids.map(videoRow)));
+  if (e.exercicio) body.append(h('h4', { text: 'Exercício no Profit' }), h('div', { text: e.exercicio }));
+  if (e.checkpoint) body.append(h('h4', { text: 'Checkpoint (responda antes de avançar)' }), h('div', { text: e.checkpoint }));
+  if (e.nota || e.notas) body.append(h('p', { class: 'sub', style: 'margin-top:10px', text: e.nota || e.notas }));
+  const sub = [e.periodo, vids.length ? vids.length + (vids.length === 1 ? ' vídeo' : ' vídeos') : null].filter(Boolean).join(' · ');
+  return h('details', { class: 'wk' + (e.status === 'concluida' ? ' done' : e.status === 'em_andamento' ? ' doing' : ''), open: e.status === 'em_andamento' },
+    h('summary', null, h('div', { class: 'n', text: icon(e.status) || String(e.semana) }),
+      h('div', null, h('div', null, h('b', { text: e.tema }), ' ', h('span', { class: 'chip', text: sttxt(e.status) })), h('div', { class: 'sub', text: sub }))),
+    body);
+}
+function tabEstudos() {
+  const root = h('div');
+  if (D.curso) root.append(cursoCard(D.curso));
+  root.append(h('section', { class: 'card' }, h('h2', { text: 'Trilha de estudos SMC' }), h('p', { class: 'note', text: 'Uma semana por tema. Abra a semana para ver páginas, vídeos, exercício e checkpoint.' }),
+    D.estudos.length ? D.estudos.map(weekBlock) : empty('Trilha não cadastrada.')));
+  root.append(h('section', { class: 'card' }, h('h2', { text: 'Lições (memória técnica)' }), h('p', { class: 'note', text: 'Hipótese: menos de 10 casos. Confirmada: 10 ou mais.' }),
+    D.licoes.length ? simpleTable(['Data', 'Lição', 'Casos', 'Status'], D.licoes.slice().reverse().map(l => [dmy(l.data), l.texto, String(l.evidencia_n == null ? '—' : l.evidencia_n), l.status || 'hipótese']), [2]) : empty('Nenhuma lição registrada ainda. Elas surgem da revisão dos erros e acertos.')));
+  root.append(h('section', { class: 'card' }, h('h2', { text: 'Glossário SMC' }), GLOSSARIO.map(g => h('details', { class: 'gl' }, h('summary', { text: g[0] }), h('p', { text: g[1] })))));
+  return root;
+}
+function tabVideos() {
+  if (!D.videos.length) return empty('Nenhum vídeo ainda. Peça «vídeo»; o Claude pergunta o período e o recorte (perdas, ganhos, setup, WIN, WDO) antes de criar.');
+  return h('div', { class: 'grid g2' }, D.videos.slice().reverse().map(v => h('section', { class: 'card' }, h('h2', { text: v.titulo || 'Vídeo' }),
+    h('p', { class: 'note', text: [v.data ? dmyFull(v.data) : '', v.periodo || '', v.recorte || ''].filter(Boolean).join(' · ') }),
+    v.arquivo ? h('video', { controls: true, preload: 'none', src: v.arquivo, style: 'width:100%;border-radius:8px;background:#000' }) : null,
+    v.resumo ? md(v.resumo) : null)));
+}
+function download(name, text, type) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: type })), download: name });
+  document.body.append(a); a.click(); a.remove();
+}
+function tabConfig() {
+  const c = D.cfg, A = c.ativos;
+  const rows = [
+    ['Capital inicial', brl(c.capital_inicial)], ['Risco por operação', nf(c.risco_por_op_pct, 1) + '%'], ['Limite de perda diário', nf(c.stop_diario_pct, 1) + '%'], ['Stop mensal', nf(c.stop_mensal_pct, 1) + '%'],
+    ['Meta diária líquida (após custos e IR)', nf(c.meta_diaria_pct, 1) + '%'], ['Teto de ganho', 'sem teto'], ['Máx. operações por dia', c.max_ops_dia + (c.ops_extras_apos_meta ? ' (extras liberadas após a meta)' : '')], ['Reinvestimento', c.reinvestir_meses + ' meses, sem retiradas'], ['IR day trade', nf(c.ir_pct, 0) + '% (IRRF ' + nf(c.irrf_pct, 0) + '%)'],
+    ['WIN', A.WIN.contrato + ' · ponto ' + brl(A.WIN.ponto) + ' · custo/contrato ' + brl(A.WIN.custo_contrato)], ['WDO', A.WDO.contrato + ' · ponto ' + brl(A.WDO.ponto) + ' · custo/contrato ' + brl(A.WDO.custo_contrato)],
+    ['Feriados B3 cadastrados', (c.feriados || []).map(dmyFull).join(' · ')]];
+  return h('div', { class: 'grid g2' },
+    h('section', { class: 'card' }, h('h2', { text: 'Parâmetros em uso' }), h('p', { class: 'note', text: 'Para mudar, peça ao Claude ou edite o bloco "config" em data/diario.js.' }), simpleTable(['Parâmetro', 'Valor'], rows)),
+    h('section', { class: 'card' }, h('h2', { text: 'Dados e arquivos' }),
+      h('p', { class: 'note', text: 'Versão ' + (D.meta.versao || '1.0') + (D.meta.atualizado_em ? ' · dados atualizados em ' + D.meta.atualizado_em : '') + (state.exemplo ? ' · MODO EXEMPLO' : '') }),
+      h('dl', { class: 'kv' },
+        h('dt', { text: 'data/diario.js' }), h('dd', { text: 'todos os dados (o Claude atualiza no «fechar o dia»)' }),
+        h('dt', { text: 'prints/AAAA-MM-DD/' }), h('dd', { text: 'entradas, stops, saídas e contexto' }),
+        h('dt', { text: 'relatorios/' }), h('dd', { text: 'relatório pré-abertura de cada dia' }),
+        h('dt', { text: 'videos/' }), h('dd', { text: 'vídeos de revisão' })),
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:14px' },
+        h('button', { class: 'btn', type: 'button', onclick: () => download('diario_backup_' + iso(new Date()) + '.json', JSON.stringify(RAW, null, 2), 'application/json'), text: 'Exportar dados (JSON)' }),
+        h('button', { class: 'btn', type: 'button', onclick: () => window.print(), text: 'Imprimir / salvar em PDF' }))));
+}
+
+function tabDisciplina() {
+  const X = (RAW && RAW.disciplina) || null;
+  if (!X) return h('section', { class: 'card' }, h('h2', { text: 'Disciplina' }), h('p', { class: 'note', text: state.exemplo ? 'O modo exemplo não traz o protocolo de disciplina. Saia do exemplo para ver.' : 'Bloco «disciplina» não encontrado em data/diario.js.' }));
+  const grav = g => h('span', { class: 'chip strong' + (g.indexOf('G') === 0 ? ' warn' : ''), text: g });
+  const root = h('div');
+  root.append(h('div', { class: 'banner' },
+    h('b', { text: 'Degrau atual: ' + X.degrau }),
+    'máx. ' + (X.degrau === 0 ? '0' : X.degrau) + ' operação(ões) por dia · 1 contrato · limite R$ 125 · 2 perdas seguidas encerram o dia · vale desde ' + dmyFull(X.vale_desde) + ' · aceite: ' + X.aceite));
+  root.append(h('div', { class: 'grid g2' },
+    h('section', { class: 'card' }, h('h2', { text: 'Contrato' }), h('p', { class: 'note', text: 'Protocolo v' + X.versao + ' (' + X.arquivo + '). Em conflito sobre disciplina, limites e tom do feedback, ele manda.' }),
+      h('ul', null, X.contrato.map(t => h('li', { text: t })))),
+    h('section', { class: 'card' }, h('h2', { text: 'Pré-voo · 60 segundos antes de todo clique' }), h('p', { class: 'note', text: 'Sete perguntas, todas «sim». Um «não» = não clica.' }),
+      h('ol', null, X.prevoo.map(t => h('li', { text: t }))))));
+  root.append(h('section', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: 'Regras de Ferro (R1–R14)' }),
+    h('p', { class: 'note', text: 'G = grosseira (erro bobo: não depende de leitura de mercado, só de obedecer); G+ = gravíssima; E = execução.' }),
+    simpleTable(['#', 'Regra', 'Teste (sim/não)', 'Grav.'], X.regras.map(r => [r[0], r[1], r[2], grav(r[3])]))));
+  root.append(h('div', { class: 'grid g2', style: 'margin-top:14px' },
+    h('section', { class: 'card' }, h('h2', { text: 'Escada de Disciplina' }), simpleTable(['Degrau', 'Operações/dia', 'Contratos', 'Como sobe'], X.degraus),
+      h('h3', { text: 'Como desce' }), h('ul', null, X.desce.map(t => h('li', { text: t })))),
+    h('section', { class: 'card' }, h('h2', { text: 'Veredito de cada operação' }), h('p', { class: 'note', text: 'O processo manda; o resultado só confirma ou não a hipótese de mercado.' }),
+      simpleTable(['', 'Ganho', 'Perda'], X.veredito),
+      h('h3', { text: 'Padrões de elite (hipótese até n ≥ 10)' }),
+      h('dl', { class: 'kv' }, X.elite.map(e => [h('dt', { text: e[0] }), h('dd', { text: e[1] })])))));
+  const B = X.baseline;
+  root.append(h('section', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: 'O espelho · linha de base' }), h('p', { class: 'note', text: B.periodo }),
+    simpleTable(['Fato', 'Número', 'Regra'], B.itens), h('p', { style: 'margin-top:10px', text: B.leitura })));
+  root.append(h('section', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: 'Placar (a partir de 26/11)' }),
+    (X.placar && X.placar.length)
+      ? simpleTable(['Data', 'Degrau', 'Violações', 'Nota (0–100)'], X.placar.map(p => [dmyFull(p.data), String(p.degrau), (p.violacoes || []).join(', ') || 'nenhuma', String(p.nota)]), [3])
+      : h('p', { class: 'note', text: 'Nenhum dia registrado ainda. Nota diária: começa em 100; −10 por violação E; −25 por G; −50 por G+. Meta: 5 de 5 dias limpos.' })));
+  return root;
+}
+
+/* ============ cabeçalho, filtros e rota ============ */
+/* ============ Gráfico interativo SMC (sem dependências; também vai embutido no HTML exportado) ============ */
+function SMCChartLib() {
+  'use strict';
+  var PAL = [['#22c55e', 'verde'], ['#ef4444', 'vermelho'], ['#f59e0b', 'laranja'], ['#a855f7', 'roxo'], ['#38bdf8', 'azul'], ['#facc15', 'amarelo'], ['#e5e7eb', 'branco'], ['#94a3b8', 'cinza']];
+  var PRESETS = [
+    { k: 'cursor', ic: '↖', tt: 'Selecionar e mover (Esc)' },
+    { k: 'hline', ic: '―', tt: 'Linha horizontal (topo/fundo)', base: 'hline', color: '#e5e7eb', dash: false },
+    { k: 'line', ic: '╱', tt: 'Linha livre (Shift = horizontal)', base: 'line', color: '#e5e7eb', dash: false },
+    { k: 'arrow', ic: '➜', tt: 'Seta', base: 'arrow', color: '#e5e7eb', dash: false },
+    { k: 'rect', ic: '▭', tt: 'Caixa', base: 'rect', color: '#94a3b8', fill: true },
+    { k: 'text', ic: 'T', tt: 'Texto', base: 'text', color: '#e5e7eb', text: 'Texto' },
+    { k: 'bosu', ic: 'BOS↑', tt: 'BOS de alta (arraste da origem até a quebra)', base: 'line', color: '#4ade80', dash: true, horiz: true, text: 'BOS ↑' },
+    { k: 'bosd', ic: 'BOS↓', tt: 'BOS de baixa', base: 'line', color: '#f87171', dash: true, horiz: true, text: 'BOS ↓' },
+    { k: 'choch', ic: 'ChoCh', tt: 'ChoCh (mudança de caráter)', base: 'line', color: '#f59e0b', dash: true, horiz: true, text: 'ChoCh' },
+    { k: 'obd', ic: 'OB+', tt: 'OB de demanda (compra)', base: 'rect', color: '#a855f7', fill: true, text: 'OB (Demanda)' },
+    { k: 'obs', ic: 'OB−', tt: 'OB de oferta (venda)', base: 'rect', color: '#dc2626', fill: true, text: 'OB (Oferta)' },
+    { k: 'fvg', ic: 'FVG', tt: 'FVG (gap de valor justo)', base: 'rect', color: '#38bdf8', fill: true, text: 'FVG' },
+    { k: 'liq', ic: '$$$', tt: 'Liquidez (EQH/EQL, topos/fundos iguais)', base: 'line', color: '#facc15', dash: true, horiz: true, text: 'EQH $$$' }];
+  var CSS = '.smc{background:#131722;color:#d1d4dc;border:1px solid #2a2e39;border-radius:10px;overflow:hidden;margin:0 0 12px;font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;outline:none}' +
+    '.smc-bar{display:flex;flex-wrap:wrap;gap:6px;padding:7px 8px;border-bottom:1px solid #2a2e39;align-items:center}' +
+    '.smc-g{display:flex;gap:2px;flex-wrap:wrap;align-items:center;padding-right:6px;border-right:1px solid #2a2e39}.smc-g:last-child{border-right:0}' +
+    '.smc button{background:#1e222d;color:#d1d4dc;border:1px solid #2a2e39;border-radius:6px;min-width:32px;height:30px;padding:0 7px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}' +
+    '.smc button:hover{background:#2a2e39}.smc button[aria-pressed="true"]{background:#2962ff;border-color:#2962ff;color:#fff}' +
+    '.smc .sw{width:22px;min-width:22px;height:22px;padding:0;border-radius:50%;border:2px solid #131722}.smc .sw[aria-pressed="true"]{outline:2px solid #fff}' +
+    '.smc-cv{position:relative;height:clamp(320px,64vh,640px);touch-action:none;cursor:crosshair}.smc-cv canvas{position:absolute;inset:0;width:100%;height:100%}' +
+    '.smc-props{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 8px;border-top:1px solid #2a2e39;background:#171b26}' +
+    '.smc-props input[type=text]{background:#0b0e15;color:#fff;border:1px solid #2a2e39;border-radius:6px;height:30px;padding:0 8px;font:inherit;min-width:160px;flex:1 1 180px}' +
+    '.smc-props label{display:flex;gap:4px;align-items:center;font-size:12.5px}' +
+    '.smc-help{padding:5px 9px;font-size:11.5px;color:#8b93a7;border-top:1px solid #2a2e39}' +
+    '@media (max-width:640px){.smc-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.smc-g{flex-wrap:nowrap}.smc-cv{height:clamp(300px,58vh,560px)}}';
+  function css() { if (document.getElementById('smc-css')) return; var s = document.createElement('style'); s.id = 'smc-css'; s.textContent = CSS; document.head.appendChild(s); }
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag); attrs = attrs || {};
+    for (var k in attrs) { var v = attrs[k]; if (v == null || v === false) continue; if (k === 'text') e.textContent = v; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); }
+    (kids || []).forEach(function (c) { if (c) e.appendChild(c); });
+    return e;
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function hhmm(m) { m = Math.round(m); var h = Math.floor(m / 60), mm = m % 60; return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm; }
+
+  function mount(root, cfg) {
+    css();
+    var isWDO = cfg.ativo === 'WDO', tick = isWDO ? 0.5 : 5;
+    function fmt(p) {
+      if (!isFinite(p)) return '';
+      if (isWDO) { var s = (Math.round(p * 2) / 2).toFixed(1).split('.'); return s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + s[1]; }
+      return String(Math.round(p)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+    function snapP(p) { return Math.round(p / tick) * tick; }
+    var SRC = cfg.candles || {};
+    var tf = cfg.tf || 5, bars = [], st = { x0: 0, bw: 6, yAuto: true, y0: 0, y1: 1 };
+    var hid = {}, D = null, sel = null, tool = 'cursor', curColor = null, undo = [], hover = null, drag = null, ptrs = {}, pinch = null;
+    var defaults = clone(cfg.defaults || []);
+    D = cfg.saved ? clone(cfg.saved) : clone(defaults);
+    D.forEach(function (d, i) { if (!d.id) d.id = 'd' + i + '_' + Math.random().toString(36).slice(2, 7); });
+
+    function build(t) {
+      var b = [];
+      if (t === 5 && SRC.m5) SRC.m5.forEach(function (r) { b.push({ t: r[0], o: r[1], h: r[2], l: r[3], c: r[4] }); });
+      else {
+        var src = SRC.m1 || [];
+        if (t === 1) src.forEach(function (r) { b.push({ t: r[0], o: r[1], h: r[2], l: r[3], c: r[4] }); });
+        else src.forEach(function (r) {
+          var k = Math.floor(r[0] / t) * t, last = b[b.length - 1];
+          if (last && last.t === k) { last.h = Math.max(last.h, r[2]); last.l = Math.min(last.l, r[3]); last.c = r[4]; }
+          else b.push({ t: k, o: r[1], h: r[2], l: r[3], c: r[4] });
+        });
+      }
+      return b;
+    }
+    // ---------- DOM ----------
+    var cv = el('canvas'), box = el('div', { class: 'smc-cv' }, [cv]);
+    var bTF = {}, bTool = {}, bSw = {};
+    var gTF = el('div', { class: 'smc-g', role: 'group', 'aria-label': 'Tempo gráfico' }, [1, 2, 5].map(function (t) {
+      return (bTF[t] = el('button', { type: 'button', title: t + ' minuto(s)', text: t + ' min', onclick: function () { setTF(t); } }));
+    }));
+    var gTool = el('div', { class: 'smc-g', role: 'group', 'aria-label': 'Ferramentas' }, PRESETS.map(function (p) {
+      return (bTool[p.k] = el('button', { type: 'button', title: p.tt, text: p.ic, onclick: function () { setTool(p.k); } }));
+    }));
+    var gCol = el('div', { class: 'smc-g', role: 'group', 'aria-label': 'Cor' }, PAL.map(function (c) {
+      return (bSw[c[0]] = el('button', { type: 'button', class: 'sw', title: c[1], style: 'background:' + c[0], onclick: function () { pickColor(c[0]); } }));
+    }));
+    var bLay = {};
+    var gLay = el('div', { class: 'smc-g', role: 'group', 'aria-label': 'Camadas' }, [['smc', 'Estrutura', 'Mostrar/ocultar as marcações SMC do estudo'], ['ops', 'Operações', 'Mostrar/ocultar as operações do estudo'], ['user', 'Minhas', 'Mostrar/ocultar as suas marcações']].map(function (g) {
+      var b = el('button', { type: 'button', title: g[2], text: g[1], 'aria-pressed': 'true', onclick: function () { hid[g[0]] = !hid[g[0]]; b.setAttribute('aria-pressed', String(!hid[g[0]])); if (sel && vis(sel) === false) { sel = null; syncProps(); } draw(); } });
+      return (bLay[g[0]] = b);
+    }));
+    var gAct = el('div', { class: 'smc-g' }, [
+      el('button', { type: 'button', title: 'Desfazer (Ctrl+Z)', text: '↶', onclick: doUndo }),
+      el('button', { type: 'button', title: 'Apagar selecionado (Delete)', text: '🗑', onclick: function () { delSel(); } }),
+      el('button', { type: 'button', title: 'Voltar às marcações originais do estudo', text: 'Original', onclick: function () { if (confirm('Voltar às marcações originais do estudo? As suas mudanças neste gráfico serão descartadas.')) { push(); D = clone(defaults); sel = null; changed(); } } }),
+      el('button', { type: 'button', title: 'Ajustar o dia inteiro na tela', text: '⤢', onclick: function () { fit(); draw(); } })]);
+    var inTxt = el('input', { type: 'text', placeholder: 'Rótulo', 'aria-label': 'Rótulo do objeto' });
+    var bW = [1, 2, 3].map(function (w) { return el('button', { type: 'button', title: 'Espessura ' + w, text: w + 'px', onclick: function () { setProp('w', w); } }); });
+    var cbDash = el('input', { type: 'checkbox' }), cbFill = el('input', { type: 'checkbox' });
+    var lFill = el('label', null, [cbFill, document.createTextNode('Preenchida')]);
+    var props = el('div', { class: 'smc-props', style: 'display:none' }, [inTxt].concat(bW, [el('label', null, [cbDash, document.createTextNode('Tracejada')]), lFill,
+      el('button', { type: 'button', text: 'Apagar', onclick: function () { delSel(); } })]));
+    var msg = el('div', { class: 'smc-help' });
+    root.textContent = '';
+    var wrap = el('div', { class: 'smc', tabindex: '0' }, [el('div', { class: 'smc-bar' }, [gTF, gTool, gCol, gLay, gAct]), box, props, msg]);
+    root.appendChild(wrap);
+    inTxt.addEventListener('focus', function () { if (sel) push(); });
+    inTxt.addEventListener('input', function () { if (sel) { sel.text = inTxt.value; changed(true); } });
+    cbDash.addEventListener('change', function () { setProp('dash', cbDash.checked); });
+    cbFill.addEventListener('change', function () { setProp('fill', cbFill.checked); });
+    function helpText() {
+      var s = tool === 'cursor' ? 'Arraste o gráfico para mover · roda do mouse = zoom · arraste o eixo de preço para esticar (duplo clique volta ao automático) · clique num objeto para editar.'
+        : 'Ferramenta «' + PRESETS.filter(function (p) { return p.k === tool; })[0].tt + '»: ' + ({ hline: 'clique na altura do preço.', text: 'clique onde quer o texto.', rect: 'arraste de um canto ao outro.' }[PRESETS.filter(function (p) { return p.k === tool; })[0].base] || 'arraste do início ao fim.') + ' Os preços grudam na máxima/mínima do candle quando perto. Esc cancela.';
+      if (cfg.nota) s += ' · ' + cfg.nota;
+      msg.textContent = s;
+    }
+    // ---------- coordenadas ----------
+    var W = 0, H = 0, AX = 70, AY = 22, dpr = 1, ctx = cv.getContext('2d');
+    function pw() { return W - AX; } function ph() { return H - AY; }
+    function x2px(x) { return (x - st.x0) * st.bw; } function px2x(px) { return px / st.bw + st.x0; }
+    function p2py(p) { return ph() * (st.y1 - p) / (st.y1 - st.y0); } function py2p(py) { return st.y1 - py * (st.y1 - st.y0) / ph(); }
+    function idxOf(t) { // maior i com bars[i].t <= t
+      var lo = 0, hi = bars.length - 1; if (!bars.length) return 0; if (t < bars[0].t) return -1;
+      while (lo < hi) { var m = (lo + hi + 1) >> 1; if (bars[m].t <= t) lo = m; else hi = m - 1; } return lo;
+    }
+    function t2x(t) {
+      if (!bars.length) return 0;
+      var i = idxOf(t);
+      if (i < 0) return (t - bars[0].t) / tf - 0.5;
+      var b = bars[i];
+      if (i === bars.length - 1 || t < b.t + tf) return i - 0.5 + Math.min(1, (t - b.t) / tf);
+      return i + 0.5 + 0; // dentro de um buraco de dados: cola no fim do candle
+    }
+    function x2t(x) {
+      if (!bars.length) return 0;
+      var i = Math.floor(x + 0.5);
+      if (i < 0) return bars[0].t + (x + 0.5) * tf;
+      if (i >= bars.length) return bars[bars.length - 1].t + (x - (bars.length - 1) + 0.5) * tf;
+      return bars[i].t + (x - i + 0.5) * tf;
+    }
+    function tx(t) { return x2px(t2x(t)); }
+    function fit() {
+      measure();
+      var n = bars.length || 1; st.bw = Math.max(0.5, pw() / (n + 4)); st.x0 = -2; st.yAuto = true;
+    }
+    function autoY() {
+      if (!st.yAuto || !bars.length) return;
+      var a = Math.max(0, Math.floor(px2x(0))), b = Math.min(bars.length - 1, Math.ceil(px2x(pw())));
+      var lo = Infinity, hi = -Infinity;
+      for (var i = a; i <= b; i++) { lo = Math.min(lo, bars[i].l); hi = Math.max(hi, bars[i].h); }
+      if (!isFinite(lo)) { lo = bars[0].l; hi = bars[0].h; }
+      var pad = (hi - lo) * 0.08 || tick * 10; st.y0 = lo - pad; st.y1 = hi + pad * 1.6;
+    }
+    // ---------- desenho ----------
+    function niceStep(range, px) { var raw = range / Math.max(2, px / 55), e = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / e; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * e; }
+    function label(x, y, txt, col, align, base, bg) {
+      ctx.font = 'bold 11.5px system-ui,sans-serif'; var w = ctx.measureText(txt).width;
+      var lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      lx = Math.max(3, Math.min(lx, pw() - w - 3));
+      var ly = base === 'top' ? y : base === 'middle' ? y - 7 : y - 14;
+      if (bg !== false) { ctx.fillStyle = 'rgba(19,23,34,.78)'; ctx.fillRect(lx - 3, ly - 1, w + 6, 16); }
+      ctx.fillStyle = col; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText(txt, lx, ly + 1);
+      return { x: lx - 3, y: ly - 1, w: w + 6, h: 16 };
+    }
+    function shape(d) {
+      var o = { d: d };
+      if (d.type === 'hline') { o.y = p2py(d.p1); }
+      else if (d.type === 'text') { o.x = tx(d.t1); o.y = p2py(d.p1); }
+      else { o.x1 = tx(d.t1); o.y1 = p2py(d.p1); o.x2 = tx(d.t2); o.y2 = p2py(d.p2); }
+      return o;
+    }
+    function drawD(d, isSel) {
+      var s = shape(d), col = d.color || '#e5e7eb', w = d.w || (d.type === 'rect' ? 1 : 1.5);
+      ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w + (isSel ? 1 : 0);
+      ctx.setLineDash(d.dash ? [6, 4] : []);
+      var lab = null;
+      if (d.type !== 'hline' && d.type !== 'text' && (Math.max(s.x1, s.x2) < -2 || Math.min(s.x1, s.x2) > pw() + 2)) { ctx.restore(); d._lab = null; return; }
+      if (d.type === 'hline') {
+        ctx.beginPath(); ctx.moveTo(0, s.y); ctx.lineTo(pw(), s.y); ctx.stroke();
+        if (d.text) lab = label(6, s.y, d.text, col, 'left', 'bottom');
+        ctx.setLineDash([]); ctx.fillStyle = col; ctx.fillRect(pw(), s.y - 9, AX, 18); ctx.fillStyle = '#0b0e15';
+        ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(fmt(d.p1), pw() + 5, s.y);
+      } else if (d.type === 'rect') {
+        var x = Math.min(s.x1, s.x2), y = Math.min(s.y1, s.y2), ww = Math.abs(s.x2 - s.x1), hh = Math.abs(s.y2 - s.y1);
+        if (d.fill !== false) { ctx.globalAlpha = 0.2; ctx.fillRect(x, y, ww, hh); ctx.globalAlpha = 1; }
+        ctx.strokeRect(x, y, ww, hh);
+        if (d.text) { ctx.save(); ctx.beginPath(); ctx.rect(x, y - 18, Math.max(ww, 10), hh + 18); ctx.clip(); lab = label(ww > 70 ? x + ww / 2 : x + 2, hh > 20 ? y + hh / 2 : y, d.text, '#fff', ww > 70 ? 'center' : 'left', hh > 20 ? 'middle' : 'bottom', false); ctx.restore(); }
+      } else if (d.type === 'line' || d.type === 'arrow') {
+        ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+        if (d.type === 'arrow') {
+          var a = Math.atan2(s.y2 - s.y1, s.x2 - s.x1), L = 10 + w * 2; ctx.setLineDash([]);
+          ctx.beginPath(); ctx.moveTo(s.x2, s.y2); ctx.lineTo(s.x2 - L * Math.cos(a - 0.4), s.y2 - L * Math.sin(a - 0.4)); ctx.lineTo(s.x2 - L * Math.cos(a + 0.4), s.y2 - L * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill();
+        }
+        if (d.text) {
+          if (d.type === 'arrow') lab = label(s.x1 + 4, s.y1 + (s.y2 > s.y1 ? -4 : 4), d.text, col, 'left', s.y2 > s.y1 ? 'bottom' : 'top');
+          else { var up = d.below ? false : true; lab = d.lpos === 'end' ? label(Math.max(s.x1, s.x2) - 2, s.y2 + (up ? -3 : 3), d.text, col, 'right', up ? 'bottom' : 'top') : label((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2 + (up ? -3 : 3), d.text, col, 'center', up ? 'bottom' : 'top'); }
+        }
+      } else if (d.type === 'text') {
+        ctx.font = 'bold ' + (d.size || 12) + 'px system-ui,sans-serif';
+        var lines = String(d.text || '').split('\n'), lh = (d.size || 12) + 4, mw = 0;
+        lines.forEach(function (l) { mw = Math.max(mw, ctx.measureText(l).width); });
+        var bx = s.x, by = s.y, bw = mw + 12, bh = lines.length * lh + 8;
+        ctx.setLineDash([]); ctx.fillStyle = 'rgba(11,18,32,.92)'; ctx.fillRect(bx, by, bw, bh); ctx.strokeStyle = col; ctx.lineWidth = isSel ? 2.5 : 1.5; ctx.strokeRect(bx, by, bw, bh);
+        ctx.fillStyle = '#fff'; ctx.textBaseline = 'top'; lines.forEach(function (l, i) { ctx.fillText(l, bx + 6, by + 5 + i * lh); });
+        lab = { x: bx, y: by, w: bw, h: bh };
+      }
+      ctx.restore();
+      d._lab = lab;
+      if (isSel) handles(d).forEach(function (h) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2962ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(h.x, h.y, 5, 0, 7); ctx.fill(); ctx.stroke(); });
+    }
+    function vis(d) { return !hid[d.g || 'user']; }
+    function handles(d) {
+      var s = shape(d);
+      if (d.type === 'line' || d.type === 'arrow') return [{ k: 1, x: s.x1, y: s.y1 }, { k: 2, x: s.x2, y: s.y2 }];
+      if (d.type === 'rect') return [{ k: 'a', x: s.x1, y: s.y1 }, { k: 'b', x: s.x2, y: s.y1 }, { k: 'c', x: s.x2, y: s.y2 }, { k: 'd', x: s.x1, y: s.y2 }];
+      return [];
+    }
+    function measure() {
+      var r = box.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
+      if (r.width !== W || r.height !== H) { W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); return true; }
+      return false;
+    }
+    function draw() {
+      measure();
+      if (!W || !H) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      autoY();
+      ctx.fillStyle = '#131722'; ctx.fillRect(0, 0, W, H);
+      // grade
+      var step = niceStep(st.y1 - st.y0, ph()); ctx.strokeStyle = '#1f2430'; ctx.lineWidth = 1; ctx.font = '11px system-ui,sans-serif'; ctx.fillStyle = '#9aa3b5'; ctx.textBaseline = 'middle';
+      for (var p = Math.ceil(st.y0 / step) * step; p < st.y1; p += step) { var y = Math.round(p2py(p)) + 0.5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(pw(), y); ctx.stroke(); ctx.fillText(fmt(p), pw() + 6, y); }
+      var every = Math.max(1, Math.ceil(70 / st.bw)), nice = [1, 2, 3, 5, 6, 10, 12, 15, 20, 30, 60, 120]; for (var q = 0; q < nice.length; q++) if (nice[q] * tf >= every * tf) { every = nice[q]; break; }
+      ctx.textAlign = 'center';
+      var a0 = Math.max(0, Math.floor(px2x(0))), a1 = Math.min(bars.length - 1, Math.ceil(px2x(pw())));
+      for (var i = a0; i <= a1; i++) if ((bars[i].t / tf) % every === 0 || (every > 60 && bars[i].t % 60 === 0)) {
+        var xx = Math.round(x2px(i)) + 0.5; ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, ph()); ctx.stroke(); ctx.fillText(hhmm(bars[i].t), xx, ph() + 11);
+      }
+      ctx.textAlign = 'left';
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw(), ph()); ctx.clip();
+      // caixas primeiro, depois candles, depois linhas
+      D.forEach(function (d) { if (d.type === 'rect' && vis(d)) drawD(d, d === sel); });
+      var bwid = Math.max(1, st.bw * 0.68);
+      for (var j = a0; j <= a1; j++) {
+        var b = bars[j], x = x2px(j), up = b.c >= b.o; ctx.strokeStyle = ctx.fillStyle = up ? '#26c281' : '#ef4444';
+        ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, p2py(b.h)); ctx.lineTo(Math.round(x) + 0.5, p2py(b.l)); ctx.stroke();
+        var y1 = p2py(Math.max(b.o, b.c)), y2 = p2py(Math.min(b.o, b.c)); ctx.fillRect(x - bwid / 2, y1, bwid, Math.max(1, y2 - y1));
+      }
+      D.forEach(function (d) { if (d.type !== 'rect' && d.type !== 'text' && vis(d)) drawD(d, d === sel); });
+      D.forEach(function (d) { if (d.type === 'text' && vis(d)) drawD(d, d === sel); });
+      // desenho em andamento
+      if (drag && drag.mode === 'new' && drag.tmp) drawD(drag.tmp, true);
+      ctx.restore();
+      // eixos
+      ctx.strokeStyle = '#2a2e39'; ctx.beginPath(); ctx.moveTo(pw() + 0.5, 0); ctx.lineTo(pw() + 0.5, H); ctx.moveTo(0, ph() + 0.5); ctx.lineTo(W, ph() + 0.5); ctx.stroke();
+      D.forEach(function (d) { if (d.type === 'hline' && vis(d)) { var yy = p2py(d.p1); if (yy > 0 && yy < ph()) { ctx.fillStyle = d.color; ctx.fillRect(pw(), yy - 9, AX, 18); ctx.fillStyle = '#0b0e15'; ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(fmt(d.p1), pw() + 5, yy); } } });
+      // cruz + OHLC
+      if (hover && hover.px < pw() && hover.py < ph()) {
+        ctx.setLineDash([4, 4]); ctx.strokeStyle = '#6b7385'; ctx.beginPath(); ctx.moveTo(hover.px, 0); ctx.lineTo(hover.px, ph()); ctx.moveTo(0, hover.py); ctx.lineTo(pw(), hover.py); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#363c4e'; ctx.fillRect(pw(), hover.py - 9, AX, 18); ctx.fillStyle = '#fff'; ctx.font = '11px system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(fmt(py2p(hover.py)), pw() + 5, hover.py);
+        var k = Math.round(px2x(hover.px));
+        if (k >= 0 && k < bars.length) {
+          var bb = bars[k]; ctx.fillStyle = '#363c4e'; ctx.fillRect(hover.px - 24, ph() + 2, 48, 18); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(hhmm(bb.t), hover.px, ph() + 11); ctx.textAlign = 'left';
+          var info = (cfg.titulo || '') + '  ' + tf + 'min  ' + hhmm(bb.t) + '   A ' + fmt(bb.o) + '  Máx ' + fmt(bb.h) + '  Mín ' + fmt(bb.l) + '  F ' + fmt(bb.c) + '  (' + (bb.c - bb.o >= 0 ? '+' : '−') + fmt(Math.abs(bb.c - bb.o)) + ')';
+          ctx.font = '12px system-ui,sans-serif'; ctx.fillStyle = 'rgba(19,23,34,.85)'; ctx.fillRect(4, 4, ctx.measureText(info).width + 10, 20); ctx.fillStyle = bb.c >= bb.o ? '#4ade80' : '#f87171'; ctx.textBaseline = 'top'; ctx.fillText(info, 9, 8);
+        }
+      } else if (cfg.titulo) { ctx.font = '12px system-ui,sans-serif'; ctx.fillStyle = '#9aa3b5'; ctx.textBaseline = 'top'; ctx.fillText(cfg.titulo + '  ·  ' + tf + ' min', 9, 8); }
+    }
+    // ---------- edição ----------
+    function push() { undo.push(JSON.stringify(D)); if (undo.length > 60) undo.shift(); }
+    function doUndo() { if (!undo.length) return; D = JSON.parse(undo.pop()); sel = null; changed(); }
+    function changed(keepProps) {
+      if (!keepProps) syncProps();
+      draw();
+      var out = D.map(function (d) { var c = {}; for (var k in d) if (k[0] !== '_') c[k] = d[k]; return c; });
+      if (cfg.onChange) cfg.onChange(out);
+    }
+    function delSel() { if (!sel) return; push(); D = D.filter(function (d) { return d !== sel; }); sel = null; changed(); }
+    function setProp(k, v) { if (!sel) return; push(); sel[k] = v; changed(); }
+    function pickColor(c) { curColor = c; Object.keys(bSw).forEach(function (k) { bSw[k].setAttribute('aria-pressed', String(k === c)); }); if (sel) { push(); sel.color = c; changed(); } }
+    function syncProps() {
+      props.style.display = sel ? 'flex' : 'none';
+      if (!sel) return;
+      inTxt.value = sel.text || ''; cbDash.checked = !!sel.dash; cbFill.checked = sel.fill !== false; lFill.style.display = sel.type === 'rect' ? '' : 'none';
+      bW.forEach(function (b, i) { b.setAttribute('aria-pressed', String((sel.w || (sel.type === 'rect' ? 1 : 1.5)) === i + 1)); });
+      Object.keys(bSw).forEach(function (k) { bSw[k].setAttribute('aria-pressed', String(k === sel.color)); });
+    }
+    function setTool(k) {
+      tool = k; Object.keys(bTool).forEach(function (x) { bTool[x].setAttribute('aria-pressed', String(x === k)); });
+      box.style.cursor = k === 'cursor' ? 'default' : 'crosshair'; helpText();
+    }
+    function setTF(t, keep) {
+      if (cfg.onTF && keep !== false) cfg.onTF(t);
+      var c = null, span = null;
+      measure();
+      if (bars.length && keep !== false && W) { c = x2t(px2x(pw() / 2)); span = pw() / st.bw * tf; }
+      tf = t; bars = build(t);
+      Object.keys(bTF).forEach(function (x) { bTF[x].setAttribute('aria-pressed', String(+x === t)); });
+      if (c == null) fit(); else { st.bw = Math.max(0.5, pw() / (span / tf)); st.x0 = t2x(c) - pw() / st.bw / 2; }
+      draw();
+    }
+    function focus(tA, tB) { var a = t2x(tA), b = t2x(tB), n = Math.max(8, b - a); st.bw = pw() / (n * 1.3); st.x0 = a - n * 0.15; st.yAuto = true; draw(); }
+    // ---------- ponteiro ----------
+    function pos(e) { var r = cv.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top }; }
+    function magnet(px, py) {
+      var p = py2p(py), k = Math.round(px2x(px));
+      if (k >= 0 && k < bars.length) { var b = bars[k], best = null; [b.h, b.l, b.o, b.c].forEach(function (v) { var d = Math.abs(p2py(v) - py); if (d < 9 && (!best || d < best.d)) best = { d: d, v: v }; }); if (best) return best.v; }
+      return snapP(p);
+    }
+    function distSeg(px, py, x1, y1, x2, y2) { var dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / L)) : 0; return Math.hypot(px - x1 - t * dx, py - y1 - t * dy); }
+    function hit(px, py) {
+      if (sel) { var hs = handles(sel); for (var i = 0; i < hs.length; i++) if (Math.hypot(hs[i].x - px, hs[i].y - py) < 9) return { d: sel, h: hs[i].k }; }
+      var order = D.filter(vis).sort(function (a, b) { var r = function (d) { return d.type === 'text' ? 3 : d.type === 'rect' ? 0 : 2; }; return r(b) - r(a); });
+      for (var j = 0; j < order.length; j++) {
+        var d = order[j], s = shape(d), L = d._lab;
+        if (L && px >= L.x && px <= L.x + L.w && py >= L.y && py <= L.y + L.h) return { d: d };
+        if (d.type === 'hline' && Math.abs(py - s.y) < 6) return { d: d };
+        if ((d.type === 'line' || d.type === 'arrow') && distSeg(px, py, s.x1, s.y1, s.x2, s.y2) < 6) return { d: d };
+        if (d.type === 'rect') { var x = Math.min(s.x1, s.x2), y = Math.min(s.y1, s.y2), w = Math.abs(s.x2 - s.x1), hh = Math.abs(s.y2 - s.y1); if (px >= x - 4 && px <= x + w + 4 && py >= y - 4 && py <= y + hh + 4) return { d: d }; }
+      }
+      return null;
+    }
+    function down(e) {
+      e.preventDefault(); wrap.focus({ preventScroll: true });
+      ptrs[e.pointerId] = pos(e); cv.setPointerCapture(e.pointerId);
+      var ids = Object.keys(ptrs);
+      if (ids.length === 2) { var a = ptrs[ids[0]], b = ptrs[ids[1]]; pinch = { d: Math.hypot(a.px - b.px, a.py - b.py), bw: st.bw, cx: px2x((a.px + b.px) / 2), cpx: (a.px + b.px) / 2 }; drag = null; return; }
+      var P = ptrs[e.pointerId];
+      if (P.px > pw()) { drag = { mode: 'yscale', py: P.py, y0: st.y0, y1: st.y1 }; st.yAuto = false; return; }
+      if (P.py > ph()) { drag = { mode: 'xscale', px: P.px, bw: st.bw, cx: px2x(pw() / 2) }; return; }
+      if (tool !== 'cursor') {
+        var pr = PRESETS.filter(function (p) { return p.k === tool; })[0], t = x2t(px2x(P.px)), p = magnet(P.px, P.py);
+        var nd = { id: 'u' + Date.now().toString(36), type: pr.base, t1: t, p1: p, t2: t, p2: p, color: curColor || pr.color, dash: !!pr.dash, text: pr.text || '' };
+        if (pr.base === 'rect') nd.fill = true;
+        if (pr.base === 'hline' || pr.base === 'text') { push(); delete nd.t2; delete nd.p2; if (pr.base === 'hline') delete nd.t1; D.push(nd); sel = nd; setTool('cursor'); changed(); if (pr.base === 'text') setTimeout(function () { inTxt.focus(); inTxt.select(); }, 0); return; }
+        drag = { mode: 'new', tmp: nd, horiz: !!pr.horiz }; return;
+      }
+      var HT = hit(P.px, P.py);
+      if (HT) { sel = HT.d; syncProps(); push(); drag = { mode: HT.h ? 'handle' : 'move', h: HT.h, d: HT.d, start: P, orig: clone(HT.d), t0: x2t(px2x(P.px)), p0: py2p(P.py) }; draw(); return; }
+      if (sel) { sel = null; syncProps(); }
+      drag = { mode: 'pan', start: P, x0: st.x0, y0: st.y0, y1: st.y1 }; draw();
+    }
+    function move(e) {
+      var P = pos(e); hover = e.pointerType === 'mouse' ? P : null;
+      if (ptrs[e.pointerId]) ptrs[e.pointerId] = P;
+      if (pinch) { var ids = Object.keys(ptrs); if (ids.length === 2) { var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.px - b.px, a.py - b.py); st.bw = Math.max(0.4, Math.min(60, pinch.bw * d / pinch.d)); st.x0 = pinch.cx - pinch.cpx / st.bw; draw(); } return; }
+      if (!drag) { if (tool === 'cursor') { var HT = hit(P.px, P.py); box.style.cursor = HT ? (HT.h ? 'grab' : 'move') : (P.px > pw() ? 'ns-resize' : 'default'); } draw(); return; }
+      if (drag.mode === 'pan') { st.x0 = drag.x0 - (P.px - drag.start.px) / st.bw; if (!st.yAuto) { var dp = (P.py - drag.start.py) * (drag.y1 - drag.y0) / ph(); st.y0 = drag.y0 + dp; st.y1 = drag.y1 + dp; } }
+      else if (drag.mode === 'yscale') { var f = Math.exp((P.py - drag.py) / 150), mid = (drag.y0 + drag.y1) / 2, half = (drag.y1 - drag.y0) / 2 * f; st.y0 = mid - half; st.y1 = mid + half; }
+      else if (drag.mode === 'xscale') { st.bw = Math.max(0.4, Math.min(60, drag.bw * Math.exp((P.px - drag.px) / 150))); st.x0 = drag.cx - pw() / 2 / st.bw; }
+      else if (drag.mode === 'new') { var t = drag.tmp; t.t2 = x2t(px2x(P.px)); t.p2 = drag.horiz || e.shiftKey ? t.p1 : magnet(P.px, P.py); }
+      else {
+        var dd = drag.d, o = drag.orig, dt = x2t(px2x(P.px)) - drag.t0, dpp = snapP(py2p(P.py) - drag.p0);
+        if (drag.mode === 'move') { if (o.t1 != null) dd.t1 = o.t1 + dt; if (o.t2 != null) dd.t2 = o.t2 + dt; dd.p1 = o.p1 + dpp; if (o.p2 != null) dd.p2 = o.p2 + dpp; }
+        else {
+          var tt = x2t(px2x(P.px)), pp = magnet(P.px, P.py);
+          if (drag.h === 1) { dd.t1 = tt; dd.p1 = pp; } else if (drag.h === 2) { dd.t2 = tt; dd.p2 = pp; }
+          else if (drag.h === 'a') { dd.t1 = tt; dd.p1 = pp; } else if (drag.h === 'b') { dd.t2 = tt; dd.p1 = pp; } else if (drag.h === 'c') { dd.t2 = tt; dd.p2 = pp; } else if (drag.h === 'd') { dd.t1 = tt; dd.p2 = pp; }
+        }
+        drag.moved = true;
+      }
+      draw();
+    }
+    function up(e) {
+      delete ptrs[e.pointerId]; if (Object.keys(ptrs).length < 2) pinch = null;
+      if (!drag) return;
+      var dr = drag; drag = null;
+      if (dr.mode === 'new') {
+        var t = dr.tmp, s = shape(t);
+        if (Math.hypot(s.x2 - s.x1, s.y2 - s.y1) < 6) { if (t.type === 'rect') { t.t2 = t.t1 + tf * 6; t.p2 = t.p1 + (isWDO ? 4 : 80); } else { t.t2 = t.t1 + tf * 8; } }
+        push(); D.push(t); sel = t; setTool('cursor'); changed();
+      } else if (dr.mode === 'move' || dr.mode === 'handle') { if (dr.moved) changed(); else { undo.pop(); syncProps(); draw(); } }
+      else draw();
+    }
+    cv.addEventListener('pointerdown', down);
+    cv.addEventListener('pointermove', move);
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+    cv.addEventListener('pointerleave', function () { hover = null; draw(); });
+    cv.addEventListener('dblclick', function (e) { var P = pos(e); if (P.px > pw()) { st.yAuto = true; draw(); } else { var HT = hit(P.px, P.py); if (HT) { sel = HT.d; syncProps(); inTxt.focus(); inTxt.select(); } } });
+    cv.addEventListener('wheel', function (e) {
+      e.preventDefault(); var P = pos(e);
+      if (e.shiftKey) { st.x0 += (e.deltaY || e.deltaX) / st.bw * 0.5; draw(); return; }
+      if (P.px > pw()) { st.yAuto = false; var f = Math.exp(e.deltaY / 400), mid = (st.y0 + st.y1) / 2, half = (st.y1 - st.y0) / 2 * f; st.y0 = mid - half; st.y1 = mid + half; draw(); return; }
+      var cx = px2x(P.px); st.bw = Math.max(0.4, Math.min(60, st.bw * Math.exp(-e.deltaY / 500))); st.x0 = cx - P.px / st.bw; draw();
+    }, { passive: false });
+    wrap.addEventListener('keydown', function (e) {
+      if (e.target === inTxt) { if (e.key === 'Enter' || e.key === 'Escape') { inTxt.blur(); wrap.focus(); } return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); delSel(); }
+      else if (e.key === 'Escape') { sel = null; setTool('cursor'); syncProps(); draw(); }
+      else if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); doUndo(); }
+    });
+    if (window.ResizeObserver) { var ro = new ResizeObserver(function () {
+      if (!document.body.contains(box)) { ro.disconnect(); return; }
+      var had = W > 0, opw = pw(); if (measure()) { if (!had) fit(); else if (opw > 0 && pw() > 0) st.bw = st.bw * pw() / opw; } draw(); }); ro.observe(box); }
+    else window.addEventListener('resize', draw);
+    setTool('cursor'); setTF(tf, false);
+    return {
+      focus: focus, setTF: setTF,
+      drawings: function () { return D.map(function (d) { var c = {}; for (var k in d) if (k[0] !== '_') c[k] = d[k]; return c; }); },
+      el: wrap
+    };
+  }
+  return { mount: mount };
+}
+
+const SMC = SMCChartLib();
+/* ============ Estudos · exportar como HTML único (editável) ============ */
+function btLoadImgs(cb) {
+  if (window.ESTUDOS_IMG) return cb(true);
+  const s = document.createElement('script'); s.src = 'data/estudos_imgs.js';
+  s.onload = () => cb(true); s.onerror = () => cb(false);
+  document.head.append(s);
+}
+function btStatic(B, IMG) {
+  const src = p => (IMG && IMG[p]) || p;
+  const fig = (p, cap) => h('figure', { class: 'opchart' }, h('img', { src: src(p), alt: cap }), h('figcaption', { text: cap }));
+  const G = B.placar_geral || {};
+  const root = h('div');
+  root.append(h('div', { class: 'grid g3' },
+    tile('Gatilhos dentro do operacional', String(G.gatilhos || 0), (G.gain || 0) + ' gain · ' + (G.loss || 0) + ' loss · ' + (G.zerada || 0) + ' zerada'),
+    tile('Taxa de acerto', nf(100 * (G.gain || 0) / Math.max(1, (G.gain || 0) + (G.loss || 0)), 0) + '%', 'gains ÷ (gains + losses)'),
+    tile('Pontos (1 contrato, sem custos)', 'WIN ' + btPts('WIN', G.win_pts || 0), 'WDO ' + btPts('WDO', G.wdo_pts || 0) + ' · total ' + brl(G.rs, true))));
+  root.append(h('div', { class: 'grid g2' },
+    h('section', { class: 'card' }, h('h2', { text: 'Como o estudo é feito' }), h('p', { class: 'note', text: B.sobre }),
+      h('ul', { class: 'md' }, (B.criterios || []).map(c => h('li', { text: c })))),
+    h('section', { class: 'card' }, h('h2', { text: 'Mentor · o que levar para o próximo pregão' }),
+      (B.mentor || []).map(m => h('details', { class: 'gl', open: true }, h('summary', { text: m[0] }), h('p', { text: m[1] }))))));
+  root.append(h('nav', { class: 'chips bx-idx', 'aria-label': 'Estudos' }, B.sessoes.map(s => h('a', {
+    class: 'chip', href: '#s-' + s.data + '-' + s.ativo, text: dmyFull(s.data) + ' · ' + s.ativo + ' · ' + s.placar.gain + 'G/' + s.placar.loss + 'L · ' + btPts(s.ativo, s.placar.pontos) }))));
+  B.sessoes.forEach(s => {
+    root.append(h('section', { class: 'card bx-sess', id: 's-' + s.data + '-' + s.ativo },
+      h('div', { class: 'hd' }, h('h2', { text: 'Estudo de ' + dmyFull(s.data) + ' · ' + s.contrato + ' 5min' }),
+        h('span', { class: 'chip strong', text: 'Dentro do operacional: ' + btPts(s.ativo, s.placar.pontos) + ' · ' + brl(s.placar.rs, true) + '/contrato' })),
+      h('h3', { text: 'Gráfico interativo (1, 2 e 5 min · marcações editáveis)' }),
+      h('div', { class: 'bx-chart', 'data-k': s.data + '|' + s.ativo, contenteditable: 'false' }),
+      h('h3', { text: 'Imagem fixa do estudo (registro)' }),
+      fig(s.imagem, 'Gráfico do dia com as marcações SMC e as operações. Clique para ampliar.'),
+      s.imagem_profit ? h('h3', { text: 'Print real do Profit (2 min) · todas as entradas possíveis do dia' }) : null,
+      s.imagem_profit ? fig(s.imagem_profit, s.legenda_profit || '') : null,
+      h('h3', { text: 'Leitura do dia' }), h('p', { text: s.resumo }),
+      h('h3', { text: 'Operações' }),
+      simpleTable(['#', 'Operação', 'Entrada → saída (BRT)', 'Preços', 'Stop · alvo', 'R:R', 'Resultado'], s.ops.map(o => [
+        String(o.n), o.direcao.toLowerCase() + ' ' + o.setup, o.hora_entrada + ' → ' + o.hora_saida, o.entrada + ' → ' + o.saida, o.stop + ' · ' + o.alvo,
+        '1:' + nf(o.rr, 1), h('span', null, btTag(o), ' ', btPts(s.ativo, o.pontos))])),
+      h('h3', { text: 'Gatilhos que o operacional filtrou (não entram no placar)' }),
+      h('ul', { class: 'md' }, s.filtradas.map(f => h('li', { text: f }))),
+      h('h3', { text: 'Lição do dia' }), h('p', null, h('b', { text: s.licao })),
+      s.ops.map((o, i) => {
+        const kv = [['Resultado', h('span', null, btTag(o), ' ', btPts(s.ativo, o.pontos) + ' · ' + brl(o.rs, true) + ' por contrato')],
+          ['Horário (BRT / AC)', o.hora_entrada + ' → ' + o.hora_saida + '  /  ' + ac(o.hora_entrada) + ' → ' + ac(o.hora_saida)],
+          ['Risco', btPts(s.ativo, o.risco_pts).replace('+', '') + ' · ' + brl(o.risco_rs) + ' por contrato · R:R 1:' + nf(o.rr, 1)],
+          ['Excursão', 'máx. a favor ' + btPts(s.ativo, o.mfe).replace('+', '') + ' · máx. contra ' + btPts(s.ativo, o.mae).replace('+', '')],
+          ['Contexto', o.contexto], ['Gatilho', o.gatilho], ['Entrada', o.entrada_txt], ['Stop', o.stop_txt], ['Alvo', o.alvo_txt], ['O que aconteceu', o.resultado_txt]];
+        if (o.surf) kv.push(['Surfar o movimento', h('div', null, h('ul', { class: 'md' }, o.surf.etapas.map((e, j) => h('li', { text: 'P' + (j + 1) + ' · ' + e.hora + ' · stop ' + e.stop + ' — ' + e.motivo }))),
+          h('p', { text: 'Saída surfando: ' + o.surf.saida + ' · ' + btPts(s.ativo, o.surf.pontos) + '. ' + o.surf.texto }))]);
+        return h('details', { class: 'bx-op', open: i === 0 },
+          h('summary', { text: o.titulo + ' · ' + o.hora_entrada + ' · ' + btPts(s.ativo, o.pontos) }),
+          h('button', { class: 'btn bx-focus', type: 'button', contenteditable: 'false', 'data-k': s.data + '|' + s.ativo, 'data-t1': btMin(o.hora_entrada) - 45, 'data-t2': btMin(o.hora_saida) + 30, style: 'margin-bottom:10px', text: 'Ver no gráfico interativo' }),
+          fig(o.imagem, 'Operação ' + o.n + ': entrada, stop, alvo, saída e proteção. Clique para ampliar.'),
+          h('dl', { class: 'kv' }, kv.map(r => [h('dt', { text: r[0] }), h('dd', null, r[1])])),
+          h('div', { class: 'banner', style: 'margin-top:12px' }, h('b', { text: 'Mentor:' }), o.mentor));
+      })));
+  });
+  return root;
+}
+/* código que roda dentro do HTML exportado (sem dependências) */
+function btRuntime() {
+  var doc = document, main = doc.getElementById('estudos');
+  var bEd = doc.getElementById('bx-edit'), bSv = doc.getElementById('bx-save'), bTh = doc.getElementById('bx-theme');
+  var cdata = JSON.parse(doc.getElementById('bx-chartdata').textContent), draws = JSON.parse(doc.getElementById('bx-draw').textContent);
+  var EXP = doc.documentElement.getAttribute('data-bx-id') || 'x', SMC = SMCChartLib(), APIS = {};
+  Array.prototype.forEach.call(doc.querySelectorAll('.bx-chart'), function (box) {
+    var k = box.getAttribute('data-k'); if (!cdata.candles[k]) { box.textContent = 'Sem candles para este estudo.'; return; }
+    var saved = null; try { saved = JSON.parse(localStorage.getItem('bx:' + EXP + ':' + k)); } catch (e) { saved = null; }
+    APIS[k] = SMC.mount(box, { candles: cdata.candles[k], ativo: cdata.ativos[k], tf: 5, defaults: cdata.defaults[k] || [], saved: saved || draws[k] || null, titulo: cdata.titulos[k], nota: cdata.notas[k] || '',
+      onChange: function (d) { draws[k] = d; try { localStorage.setItem('bx:' + EXP + ':' + k, JSON.stringify(d)); } catch (e) { } } });
+  });
+  main.addEventListener('click', function (e) {
+    var b = e.target.closest('.bx-focus'); if (!b) return; var api = APIS[b.getAttribute('data-k')]; if (!api) return;
+    api.focus(+b.getAttribute('data-t1'), +b.getAttribute('data-t2')); api.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  function setEdit(on) {
+    main.contentEditable = on ? 'true' : 'false';
+    Array.prototype.forEach.call(doc.querySelectorAll('.bx-chart,.bx-focus'), function (x) { x.contentEditable = 'false'; });
+    doc.body.classList.toggle('bx-editing', on);
+    bEd.textContent = on ? 'Concluir edição' : 'Editar textos';
+    bEd.setAttribute('aria-pressed', String(on));
+  }
+  bEd.addEventListener('click', function () { setEdit(main.contentEditable !== 'true'); });
+  bSv.addEventListener('click', function () {
+    setEdit(false);
+    var lb = doc.querySelector('.lb'); if (lb) lb.remove();
+    doc.getElementById('bx-draw').textContent = JSON.stringify(draws).replace(/</g, '\\u003c');
+    doc.documentElement.setAttribute('data-bx-id', 'e' + Date.now().toString(36));
+    var html = '<!doctype html>\n' + doc.documentElement.outerHTML;
+    var a = doc.createElement('a');
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    a.download = 'estudos_SMC_editado_' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.html';
+    doc.body.appendChild(a); a.click(); a.remove();
+  });
+  bTh.addEventListener('click', function () {
+    var r = doc.documentElement, t = r.getAttribute('data-theme');
+    r.setAttribute('data-theme', t === 'dark' ? 'light' : 'dark');
+  });
+  main.addEventListener('click', function (e) {
+    if (main.contentEditable === 'true') return;
+    var img = e.target.closest && e.target.closest('figure.opchart img'); if (!img) return;
+    var lb = doc.createElement('div'); lb.className = 'lb'; var im = doc.createElement('img'); im.src = img.src; lb.appendChild(im);
+    lb.addEventListener('click', function () { lb.remove(); }); doc.body.appendChild(lb);
+  });
+  doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var lb = doc.querySelector('.lb'); if (lb) lb.remove(); } });
+  setEdit(false);
+}
+const BX_CSS = 'header.bx-top{position:sticky;top:0;z-index:20;background:var(--page);border-bottom:1px solid var(--border);padding:12px 0}' +
+  '.bx-top .row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}' +
+  '.btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--ink);font:inherit;font-size:13.5px;padding:6px 12px;cursor:pointer}.btn:hover{background:var(--hover)}' +
+  'main{padding:16px 0 40px}.bx-idx{margin:0 0 14px}.bx-idx a{text-decoration:none;color:var(--ink);padding:5px 12px;font-size:13px}' +
+  '.bx-sess{margin-bottom:16px;scroll-margin-top:70px}.bx-op{border-top:1px solid var(--border);padding:10px 0}.bx-op>summary{cursor:pointer;font-weight:650;font-size:15px;margin-bottom:8px}' +
+  'body.bx-editing #estudos [contenteditable],body.bx-editing #estudos{outline:none}body.bx-editing #estudos p,body.bx-editing #estudos li,body.bx-editing #estudos dd,body.bx-editing #estudos h2,body.bx-editing #estudos h3,body.bx-editing #estudos .banner,body.bx-editing #estudos summary{background:rgba(250,178,25,.10);border-radius:4px}' +
+  '.bt-chart,.bx-chart{margin:0 0 6px}.bx-note{color:var(--ink2);font-size:12.5px}footer{color:var(--muted);font-size:12px;padding:20px 0}';
+function exportEstudos(btn) {
+  const B = RAW && RAW.backtests; if (!B) return;
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Gerando…';
+  btLoadImgs(ok => {
+    try {
+      if (!ok && !confirm('Não achei data/estudos_imgs.js: o arquivo vai sair sem as imagens embutidas (elas só abrem dentro desta pasta). Continuar?')) return;
+      const css = Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('\n') + '\n' + BX_CSS;
+      const body = btStatic(B, ok ? window.ESTUDOS_IMG : null);
+      const json = JSON.stringify(B).replace(/</g, '\\u003c');
+      const CC = window.ESTUDOS_CANDLES || {}, cd = { candles: {}, ativos: {}, titulos: {}, notas: {}, defaults: {} }, dr = {};
+      B.sessoes.forEach(s => { const k = s.data + '|' + s.ativo; if (CC[k]) cd.candles[k] = CC[k]; cd.ativos[k] = s.ativo; cd.titulos[k] = s.contrato + ' · ' + dmyFull(s.data); cd.notas[k] = s.nota_dados || ''; cd.defaults[k] = s.desenhos || []; dr[k] = btSaved(k) || s.desenhos || []; });
+      const js = o => JSON.stringify(o).replace(/</g, '\\u003c');
+      const th = document.documentElement.getAttribute('data-theme');
+      const hoje = new Date().toISOString().slice(0, 10);
+      const html = '<!doctype html>\n<html lang="pt-BR" data-bx-id="e' + Date.now().toString(36) + '"' + (th ? ' data-theme="' + th + '"' : '') + '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<title>Estudos SMC · Diário de Trading B3</title><style>' + css + '</style></head><body>' +
+        '<header class="bx-top"><div class="wrap"><div class="row"><div><h1>Estudos SMC · Diário de Trading B3</h1><div class="sub">Exportado em ' + dmyFull(hoje) + ' · ' + B.sessoes.length + ' estudos · arquivo único, abre em qualquer navegador</div></div>' +
+        '<div class="right"><button class="btn" id="bx-edit" type="button" aria-pressed="false">Editar textos</button><button class="btn" id="bx-save" type="button">Salvar cópia editada</button><button class="btn" id="bx-theme" type="button">Tema</button></div></div></div></header>' +
+        '<main><div class="wrap" id="estudos">' + body.outerHTML + '</div></main>' +
+        '<footer><div class="wrap">Material educacional e de organização do estudo. Não é recomendação de investimento. Os dados originais do estudo estão embutidos neste arquivo (bloco «estudos-dados»).</div></footer>' +
+        '<script type="application/json" id="estudos-dados">' + json + '<\/script>' +
+        '<script type="application/json" id="bx-chartdata">' + js(cd) + '<\/script>' +
+        '<script type="application/json" id="bx-draw">' + js(dr) + '<\/script>' +
+        '<script>' + SMCChartLib.toString() + '\n(' + btRuntime.toString() + ')();<\/script></body></html>';
+      download('estudos_SMC_' + hoje + '.html', html, 'text/html');
+    } finally { btn.disabled = false; btn.textContent = label; }
+  });
+}
+
+/* ============ aba Estudos (backtests do mentor) ============ */
+function btPts(s, v) { const a = Math.abs(v); const t = s === 'WDO' ? nf(a, a % 1 ? 1 : 0) : nf(a, 0); return (v > 0 ? '+' : v < 0 ? '−' : '') + t + ' pts'; }
+function btTag(o) {
+  const k = o.categoria === 'ARMADILHA' ? 'crit' : o.resultado === 'GAIN' ? 'good' : o.resultado === 'LOSS' ? 'crit' : 'idle';
+  return status(k, o.resultado + (o.categoria === 'ALTERNATIVA' ? ' · alternativa' : o.categoria === 'ARMADILHA' ? ' · fora do viés' : ''));
+}
+function btFig(src, cap) {
+  const img = h('img', { src: src, alt: cap, loading: 'lazy' });
+  img.addEventListener('error', () => { img.replaceWith(h('div', { class: 'miss', text: 'Imagem não encontrada: ' + src })); });
+  img.addEventListener('click', () => lightbox(src));
+  return h('figure', { class: 'opchart' }, img, h('figcaption', { text: cap }));
+}
+function btMin(s) { const p = String(s).split(':'); return +p[0] * 60 + +p[1]; }
+function btSaved(k) { try { const v = localStorage.getItem('dt-bt-draw:' + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+function tabBT() {
+  const B = (RAW && RAW.backtests) || null;
+  if (!B || !B.sessoes || !B.sessoes.length) return empty('Nenhum estudo ainda. Peça ao Claude um backtest de um pregão («estudo do dia»).');
+  const S = B.sessoes, key = s => s.data + '|' + s.ativo;
+  if (!state.btSel || !S.some(s => key(s) === state.btSel)) state.btSel = key(S[S.length - 1]);
+  const sel = S.find(s => key(s) === state.btSel);
+  const G = B.placar_geral || {};
+  const out = h('div');
+  out.append(h('div', { class: 'banner' }, h('b', { text: 'Exportar' }), 'Gera um HTML único com todos os estudos (gráficos interativos e imagens embutidos), que abre em qualquer computador e tem textos e marcações editáveis.',
+    h('button', { class: 'btn sm', type: 'button', onclick: e => exportEstudos(e.currentTarget), text: 'Exportar estudos (HTML)' })));
+  out.append(h('div', { class: 'grid g3' },
+    tile('Gatilhos dentro do operacional', String(G.gatilhos || 0), (G.gain || 0) + ' gain · ' + (G.loss || 0) + ' loss · ' + (G.zerada || 0) + ' zerada'),
+    tile('Taxa de acerto', nf(100 * (G.gain || 0) / Math.max(1, (G.gain || 0) + (G.loss || 0)), 0) + '%', 'gains ÷ (gains + losses)'),
+    tile('Pontos (1 contrato, sem custos)', 'WIN ' + btPts('WIN', G.win_pts || 0), 'WDO ' + btPts('WDO', G.wdo_pts || 0) + ' · total ' + brl(G.rs, true))));
+  out.append(h('div', { class: 'grid g2' },
+    h('section', { class: 'card' }, h('h2', { text: 'Como o estudo é feito' }), h('p', { class: 'note', text: B.sobre }),
+      h('ul', { class: 'md' }, (B.criterios || []).map(c => h('li', { text: c })))),
+    h('section', { class: 'card' }, h('h2', { text: 'Mentor · o que levar para o próximo pregão' }),
+      (B.mentor || []).map((m, i) => h('details', { class: 'gl', open: i < 2 }, h('summary', { text: m[0] }), h('p', { text: m[1] }))))));
+  out.append(h('div', { class: 'chips', style: 'margin:4px 0 14px' }, S.map(s => h('button', {
+    type: 'button', class: 'chip' + (key(s) === state.btSel ? ' strong' : ''), style: 'cursor:pointer;padding:5px 12px;font-size:13px' + (key(s) === state.btSel ? ';border-color:var(--ink)' : ''),
+    onclick: () => { state.btSel = key(s); render(); },
+    text: dmyFull(s.data) + ' · ' + s.ativo + ' · ' + s.placar.gain + 'G/' + s.placar.loss + 'L · ' + btPts(s.ativo, s.placar.pontos)
+  }))));
+  const s = sel, k = key(s), chartBox = h('div', { class: 'bt-chart' }), CD = (window.ESTUDOS_CANDLES || {})[k];
+  if (CD) setTimeout(() => {
+    if (!document.body.contains(chartBox)) return;
+    state.btApi = SMC.mount(chartBox, { candles: CD, ativo: s.ativo, tf: state.btTF || 5, defaults: s.desenhos || [], saved: btSaved(k), titulo: s.contrato + ' · ' + dmyFull(s.data), nota: s.nota_dados || '',
+      onTF: t => { state.btTF = t; }, onChange: d => { lsSet('dt-bt-draw:' + k, JSON.stringify(d)); } });
+  }, 0);
+  out.append(h('section', { class: 'card', style: 'margin-bottom:14px' },
+    h('div', { class: 'hd' }, h('h2', { text: 'Estudo de ' + dmyFull(s.data) + ' · ' + s.contrato }),
+      h('span', { class: 'chip strong', text: 'Dentro do operacional: ' + btPts(s.ativo, s.placar.pontos) + ' · ' + brl(s.placar.rs, true) + '/contrato' })),
+    h('h3', { text: 'Gráfico interativo (1, 2 e 5 min · marcações editáveis, salvas neste navegador)' }),
+    CD ? chartBox : h('p', { class: 'note', text: 'Candles deste estudo não encontrados (data/estudos_candles.js). Peça ao Claude para gerar.' }),
+    h('h3', { text: 'Imagem fixa do estudo (registro)' }),
+    btFig(s.imagem, 'Gráfico do dia com as marcações SMC (BOS, ChoCh, OB, FVG, liquidez) e as operações. Clique para ampliar.'),
+    s.imagem_profit ? h('h3', { text: 'Print real do Profit (2 min) · todas as entradas possíveis do dia' }) : null,
+    s.imagem_profit ? btFig(s.imagem_profit, s.legenda_profit || '') : null,
+    h('h3', { text: 'Leitura do dia' }), h('p', { text: s.resumo }),
+    h('h3', { text: 'Operações' }),
+    simpleTable(['#', 'Operação', 'Entrada → saída (BRT)', 'Preços', 'Stop · alvo', 'R:R', 'Resultado'], s.ops.map(o => [
+      String(o.n), o.direcao.toLowerCase() + ' ' + o.setup, o.hora_entrada + ' → ' + o.hora_saida, o.entrada + ' → ' + o.saida, o.stop + ' · ' + o.alvo,
+      '1:' + nf(o.rr, 1), h('span', null, btTag(o), ' ', btPts(s.ativo, o.pontos))])),
+    h('h3', { text: 'Gatilhos que o operacional filtrou (não entram no placar)' }),
+    h('ul', { class: 'md' }, s.filtradas.map(f => h('li', { text: f }))),
+    h('h3', { text: 'Lição do dia' }), h('p', null, h('b', { text: s.licao }))));
+  s.ops.forEach((o, i) => {
+    const kv = [['Resultado', h('span', null, btTag(o), ' ', btPts(s.ativo, o.pontos) + ' · ' + brl(o.rs, true) + ' por contrato')],
+      ['Horário (BRT / AC)', o.hora_entrada + ' → ' + o.hora_saida + '  /  ' + ac(o.hora_entrada) + ' → ' + ac(o.hora_saida)],
+      ['Risco', btPts(s.ativo, o.risco_pts).replace('+', '') + ' · ' + brl(o.risco_rs) + ' por contrato · R:R 1:' + nf(o.rr, 1)],
+      ['Excursão', 'máx. a favor ' + btPts(s.ativo, o.mfe).replace('+', '') + ' · máx. contra ' + btPts(s.ativo, o.mae).replace('+', '')],
+      ['Contexto', o.contexto], ['Gatilho', o.gatilho], ['Entrada', o.entrada_txt], ['Stop', o.stop_txt], ['Alvo', o.alvo_txt], ['O que aconteceu', o.resultado_txt]];
+    if (o.surf) kv.push(['Surfar o movimento', h('div', null, h('ul', { class: 'md' }, o.surf.etapas.map((e, j) => h('li', { text: 'P' + (j + 1) + ' · ' + e.hora + ' · stop ' + e.stop + ' — ' + e.motivo }))),
+      h('p', { text: 'Saída surfando: ' + o.surf.saida + ' · ' + btPts(s.ativo, o.surf.pontos) + '. ' + o.surf.texto }))]);
+    out.append(h('details', { class: 'card', style: 'margin-bottom:12px', open: i === 0 },
+      h('summary', { style: 'cursor:pointer;font-weight:650;font-size:15px' }, o.titulo + ' · ' + o.hora_entrada + ' · ' + btPts(s.ativo, o.pontos)),
+      h('div', { style: 'margin-top:10px' }, CD ? h('button', { class: 'btn sm', type: 'button', style: 'margin-bottom:10px', text: 'Ver no gráfico interativo',
+          onclick: () => { if (state.btApi) { state.btApi.focus(btMin(o.hora_entrada) - 45, btMin(o.hora_saida) + 30); chartBox.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } }) : null,
+        btFig(o.imagem, 'Operação ' + o.n + ': entrada, stop, alvo, saída e proteção. Clique para ampliar.'),
+        h('dl', { class: 'kv' }, kv.map(r => [h('dt', { text: r[0] }), h('dd', null, r[1])])),
+        h('div', { class: 'banner', style: 'margin-top:12px' }, h('b', { text: 'Mentor:' }), o.mentor))));
+  });
+  return out;
+}
+
+const TABS = [['hoje', 'Hoje'], ['pre', 'Pré-abertura'], ['diario', 'Diário'], ['bt', 'Estudos'], ['disc', 'Disciplina'], ['setups', 'Setups'], ['stats', 'Estatísticas'], ['ger', 'Gerenciamento $'], ['estudos', 'Curso SMC'], ['videos', 'Vídeos'], ['config', 'Config']];
+const FILTER_TABS = { diario: 3, setups: 1, stats: 3, ger: 1 };
+function filtersBar() {
+  const n = FILTER_TABS[state.tab];
+  if (!n) return null;
+  const mk = (label, key, opts) => h('label', null, label, h('select', { onchange: e => { state[key] = e.target.value; render(); } }, opts.map(o => h('option', { value: o[0], selected: state[key] === o[0], text: o[1] }))));
+  const bar = h('div', { class: 'filters', role: 'group', 'aria-label': 'Filtros' }, mk('Período', 'periodo', [['tudo', 'Tudo'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['mes', 'Mês atual']]));
+  if (n > 1) {
+    bar.append(mk('Ativo', 'ativo', [['todos', 'Todos'], ['WIN', 'WIN'], ['WDO', 'WDO']]));
+    bar.append(mk('Setup', 'setup', [['todos', 'Todos']].concat(D.setups.map(s => [s.id, s.id + ' · ' + s.nome]), [['nenhum', 'Sem setup']])));
+  }
+  return bar;
+}
+function render() {
+  if (!D) return;
+  hideTip(); clearROS();
+  const view = $('#view'); view.textContent = '';
+  const banner = h('div');
+  if (state.exemplo) banner.append(h('div', { class: 'banner' }, h('b', { text: 'MODO EXEMPLO' }), 'Dados fictícios só para mostrar como o diário fica preenchido. Nada aqui é resultado real.', h('button', { class: 'btn sm', type: 'button', onclick: () => setExemplo(false), text: 'Voltar aos meus dados' })));
+  const f = filtersBar();
+  const fn = { hoje: tabHoje, pre: tabPre, diario: tabDiario, bt: tabBT, disc: tabDisciplina, setups: tabSetups, stats: tabStats, ger: tabGer, estudos: tabEstudos, videos: tabVideos, config: tabConfig }[state.tab] || tabHoje;
+  [banner, f, fn()].filter(Boolean).forEach(x => view.append(x));
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)));
+  $('#sub').textContent = (D.meta.conta || 'Conta demo · Profit Pro') + ' · WIN e WDO' + (D.meta.atualizado_em ? ' · atualizado ' + D.meta.atualizado_em : '');
+  $('#btn-ex').textContent = state.exemplo ? 'Sair do exemplo' : 'Ver exemplo';
+}
+function route() {
+  const t = (location.hash || '').replace('#', '');
+  state.tab = TABS.some(x => x[0] === t) ? t : 'hoje';
+  render();
+}
+function applyTheme() {
+  const r = document.documentElement;
+  if (state.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', state.theme);
+  const b = $('#btn-theme'); if (b) b.textContent = 'Tema: ' + (state.theme === 'auto' ? 'automático' : state.theme === 'light' ? 'claro' : 'escuro');
+}
+function setExemplo(on) {
+  const apply = () => {
+    state.exemplo = on; RAW = on ? window.DIARIO_EX : window.DIARIO; D = prepare(RAW);
+    state.openOp = null; state.calMonth = null; state.gerMonth = null; state.preDate = null; render();
+  };
+  if (on && !window.DIARIO_EX) {
+    const s = document.createElement('script'); s.src = 'data/exemplo.js';
+    s.onload = apply; s.onerror = () => alert('Arquivo data/exemplo.js não encontrado.');
+    document.head.append(s);
+  } else apply();
+}
+function boot() {
+  tipEl = h('div', { id: 'tip', role: 'tooltip' }); document.body.append(tipEl);
+  const nav = $('nav.tabs .wrap');
+  TABS.forEach(t => nav.append(h('button', { type: 'button', role: 'tab', 'data-tab': t[0], onclick: () => { location.hash = t[0]; }, text: t[1] })));
+  $('#btn-ex').addEventListener('click', () => setExemplo(!state.exemplo));
+  $('#btn-theme').addEventListener('click', () => { state.theme = state.theme === 'auto' ? 'light' : state.theme === 'light' ? 'dark' : 'auto'; lsSet('dt-theme', state.theme); applyTheme(); });
+  applyTheme();
+  window.addEventListener('hashchange', route);
+  window.addEventListener('scroll', hideTip, { passive: true });
+  RAW = window.DIARIO || null;
+  if (!RAW) { $('#view').append(h('div', { class: 'banner' }, h('b', { text: 'Dados não encontrados.' }), 'O arquivo data/diario.js não foi carregado. Confira se a pasta «data» está ao lado do index.html.')); RAW = {}; }
+  D = prepare(RAW);
+  if (/[?&]exemplo\b/.test(location.search)) setExemplo(true); else route();
+}
+boot();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+# Como o Claude grava no seu diário
+
+O Claude escreve direto no banco online usando `scripts/diario-cli.mjs`. Ele entra **com o seu login**, então só enxerga e altera os **seus** dados. Tudo que ele grava aparece com o selo **✦ Claude**, e a tela que você está olhando se atualiza sozinha. Você pode corrigir qualquer coisa pelas fichas (⇒ passa a ter o selo **✎ Manual**).
+
+Pré-requisito: `.env.local` preenchido (veja `docs/COMO_PUBLICAR.md`, passo 2).
+
+## Comandos
+
+```text
+node scripts/diario-cli.mjs ajuda
+node scripts/diario-cli.mjs whoami                       confere o login
+node scripts/diario-cli.mjs list dias --de=2026-11-01    lista registros
+node scripts/diario-cli.mjs get operacoes 2026-11-05-02  um registro
+node scripts/diario-cli.mjs upsert dias arquivo.json     grava (cria ou atualiza)
+node scripts/diario-cli.mjs delete operacoes 2026-11-05-02
+node scripts/diario-cli.mjs doc get config               parâmetros / curso
+node scripts/diario-cli.mjs doc set config arquivo.json
+node scripts/diario-cli.mjs print 2026-11-05-02 foto.png --legenda="Entrada no OB"
+node scripts/diario-cli.mjs import data/diario.js [--dry]
+node scripts/diario-cli.mjs export backup.json           cópia de segurança
+```
+
+Tabelas: `setups, agenda, dias, operacoes, alertas, licoes, estudos, videos, conteudo`.
+Documentos: `config, curso, meta`.
+
+## Como o `upsert` funciona
+
+- O registro tem o **mesmo formato** do `window.DIARIO` (os campos que você já conhece: `data`, `vies`, `plano`, `ativo`, `direcao`…).
+- A **chave** vem de `id`; se não houver, vem de `data` (dias), `semana` (estudos) etc.
+- **Operação nova sem `id`** ganha o próximo número do dia (`2026-11-05-03`).
+- Por padrão ele **mistura**: só os campos enviados mudam, o resto do registro continua. Para trocar o registro inteiro use `--replace`. Para apagar um campo, envie `null`.
+- Listas (`zonas`, `alvos`, `prints`…) são substituídas inteiras quando enviadas.
+
+## Rotina "fechar o dia" (o que o Claude faz)
+
+1. Lê a tela e o que você operou.
+2. Grava o relatório e o resultado do viés no dia:
+   `{"data":"2026-11-05","relatorio":"…","resultado_vies":"…","seguiu_regras":true}`
+3. Grava as operações (uma por uma, com preços, motivos e erros) e anexa os prints com `print`.
+4. Grava a lição do dia e os alertas.
+5. Você confere na tela e corrige o que precisar.
+
+Exemplo de operação:
+
+```json
+{
+  "data": "2026-11-05", "ativo": "WIN", "direcao": "COMPRA", "setup": "S2",
+  "hora_entrada": "09:41", "hora_saida": "09:58",
+  "preco_entrada": 128450, "stop_inicial": 128350, "alvos": [128650], "preco_saida": 128620,
+  "contratos": 1, "motivos_entrada": ["CHoCH 5m", "FVG"], "erros": [],
+  "nota_execucao": "A", "seguiu_regras": true
+}
+```
+
+Pontos, bruto, líquido e R **não** precisam ser enviados: o app calcula a partir dos preços, dos contratos e dos custos da configuração.
+
+## Segurança
+
+- `.env.local` guarda sua senha: não compartilhe e não suba para o GitHub (já está no `.gitignore`).
+- O script nunca usa a chave `service_role`; ele é uma pessoa logada como você, com as mesmas regras de segurança do site.

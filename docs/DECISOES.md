@@ -1,0 +1,94 @@
+# Diário Trading B3 — decisões do projeto
+
+Este arquivo registra o que foi decidido ao transformar o diário em aplicativo web (PWA) com banco de dados.
+O que está marcado como **decisão do Claude** foi escolhido sem consulta e pode ser vetado.
+
+## O que foi pedido (Paulo)
+
+- Página web que também funcione como app (PWA), com banco de dados e acesso remoto.
+- Uso por Paulo e por um amigo, **cada um com a sua conta**, sem ver os dados do outro.
+- Campos de operações, valores etc. **editáveis** (ficha: ler primeiro, botão Editar, Salvar/Cancelar).
+- Botões Adicionar e Excluir (exclusão sempre confirmada), dicas ⓘ nos termos técnicos, selo de origem.
+- Paulo: o Claude grava os diários e análises direto no banco (vendo a tela dele); Paulo acompanha e corrige.
+- Amigo: preenche tudo à mão.
+- Mais tarde: integrações de notícias, cursos e links de YouTube.
+- Contas de GitHub, Supabase e Vercel: Paulo cria quando o projeto estiver pronto.
+
+## Arquitetura
+
+| Peça | Escolha | Motivo |
+|---|---|---|
+| Front-end | HTML + JavaScript puro (sem build) | É o que o diário já usa; nada para instalar. |
+| Banco / login / arquivos | Supabase (Postgres + Auth + Storage + Realtime) | Contas separadas por linha (RLS), prints em bucket privado, tela atualiza ao vivo. |
+| Hospedagem | Vercel (site estático) | Gratuito, HTTPS, necessário para o PWA. |
+| App instalável | `manifest.webmanifest` + `sw.js` | Instala no celular/PC; leitura offline pelo cache. |
+
+### Modo local x modo nuvem (decisão do Claude)
+
+As contas ainda não existem. Por isso o app tem uma camada de dados (`web/js/store.js`) com dois modos:
+
+- **Local** (sem chaves configuradas): grava no navegador (localStorage). Funciona já, para testar e demonstrar.
+- **Nuvem** (com `web/js/config.js` preenchido): login por e-mail/senha, dados no Supabase.
+
+Trocar de um modo para o outro não muda nenhuma tela.
+
+### Modelo de dados (decisão do Claude)
+
+- Cada registro guarda o objeto original do diário em uma coluna `dados jsonb`.
+  Assim `prepare()`, gráficos e estatísticas continuam iguais e novos campos não exigem migração.
+- Colunas fixas só onde precisa filtrar/ordenar: `user_id`, `chave`, `data`, `origem`, `updated_at`.
+- `origem` = `claude` | `manual` | `importado` → alimenta o selo "✦ Claude" / "✎ Manual".
+- Tabelas: `documentos` (config, curso, meta), `setups`, `agenda`, `dias`, `operacoes`, `alertas`, `licoes`, `estudos`, `videos`, `conteudo`.
+- Segurança: Row Level Security em todas — cada usuário só lê/escreve as próprias linhas.
+  Única exceção: em `conteudo`, linhas marcadas `compartilhado` são visíveis para os demais logados.
+- Prints: bucket privado `prints`, caminho `<user_id>/<chave-da-operação>/<arquivo>`.
+
+### Como o Claude grava no banco do Paulo (decisão do Claude)
+
+- Script `scripts/diario-cli.mjs` no PC do Paulo, sem dependências (usa `fetch` do Node).
+- Entra com o e-mail e a senha do Paulo (arquivo `.env.local`, fora do repositório), então **as mesmas regras RLS valem**: o script nunca vê dados do amigo.
+- Tudo que o script grava vai com `origem = 'claude'`.
+- Com o Realtime ligado, a tela do Paulo atualiza sozinha enquanto o Claude grava.
+
+## Decisões do Claude para o Paulo vetar
+
+1. Contas totalmente privadas; só `conteudo` pode ser compartilhado (linha a linha).
+2. O amigo usa a mesma metodologia (SMC, setups S1/S2/S3), com configuração de risco própria.
+3. Integrações da v1 = listas e links curados (notícias, cursos, YouTube). Feeds automáticos ficam para depois.
+4. PWA instalável, pensado primeiro para celular, leitura offline.
+5. Prints em bucket privado do Supabase (não públicos).
+6. Selo de origem em todo registro; o que o Claude grava continua editável pelo Paulo.
+7. Exclusão sempre pede confirmação; aviso ao sair com alterações não salvas.
+8. O modo "exemplo" (dados fictícios) continua somente leitura.
+
+## O que o Paulo precisa fazer
+
+1. Criar a conta no Supabase → novo projeto.
+2. Supabase → SQL Editor → colar `supabase/migrations/0001_schema.sql` → Run.
+3. Supabase → Authentication → criar os dois usuários (Paulo e amigo); desligar "Allow new users to sign up" depois.
+4. Copiar `Project URL` e `anon key` para `web/js/config.js`.
+5. Criar `.env.local` (modelo em `.env.local.example`) para o script do Claude.
+6. Rodar o importador para levar o diário atual e os prints para a conta do Paulo.
+7. Criar o repositório no GitHub e o projeto na Vercel apontando para a pasta `web/`.
+8. Conferir que `.env.local` não aparece no GitHub (o `.gitignore` do projeto já exclui `.env.local` e `.superpowers/`).
+
+Passo a passo completo: `docs/COMO_PUBLICAR.md`. Uso do script do Claude: `docs/COMO_USAR_COM_O_CLAUDE.md`.
+
+## Privacidade do site publicado
+
+- A pasta `web/` é **pública** na Vercel (qualquer pessoa com o link baixa os arquivos). Por isso ela só contém código e `data/exemplo.js` (dados fictícios).
+- `data/diario.js`, prints pessoais e `.env.local` **nunca** são copiados para `web/`.
+- `web/js/config.js` leva só a URL do projeto e a chave `anon` (feita para ser pública). A chave `service_role` não entra em lugar nenhum.
+- Os dados reais só aparecem para quem entrar com e-mail e senha; o banco entrega a cada pessoa apenas as próprias linhas.
+
+## O que foi verificado
+
+- `0001_schema.sql` roda sem erro duas vezes seguidas num Postgres de teste (PGlite) com stubs do Supabase:
+  31 verificações passaram (isolamento entre usuários, constraints, trigger de cadastro, storage por pasta, realtime, cascata).
+- `node --test tests/*.test.mjs` → 26 testes passam:
+  - script do Claude (`scripts/diario-cli.mjs`) contra um Supabase de mentira: login, gravar/mesclar, ids de operação, prints, excluir, importar (sem pisar no que existe), exportar;
+  - camada de dados (`web/js/store.js`) em modo local e em modo nuvem simulado: conflito de edição, tempo real (Claude gravando por fora), offline somente leitura, conteúdo compartilhado, logout.
+- No navegador (modo local e modo nuvem simulado), pelo painel do Claude: fichas de operação, dia, alerta, lição, estudo, setup, vídeo, conteúdo, curso e parâmetros; salvar, cancelar, excluir com confirmação, aviso ao sair com alterações, ⓘ, upload de print, atualização ao vivo, login, celular (375 px) e tema claro/escuro.
+- A lógica do `sw.js` (cache offline) foi simulada em Node. O painel de teste **não permite registrar nenhum** service worker, então o registro em navegador real e a instalação como app ainda precisam ser conferidos depois da publicação.
+- **Não** foi testado contra um Supabase real (não há conta ainda): o esquema só foi validado num Postgres de teste e o cliente só contra simulações. Diferenças pequenas podem aparecer no primeiro uso real (por exemplo, ajustes de configuração no painel do Supabase).
+- Limitação conhecida: em modo nuvem, o aviso de "alterado em outro lugar" compara com a cópia que o navegador tem; se o tempo real estiver fora do ar, uma gravação do Claude pode não ser percebida antes de salvar. O app recarrega tudo ao voltar para a aba depois de 1 minuto e ao reconectar.

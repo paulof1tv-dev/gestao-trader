@@ -1,0 +1,404 @@
+#!/usr/bin/env node
+/* ============================================================
+   diario-cli — ferramenta para o Claude (ou para você) gravar no diário online.
+
+   Entra no Supabase com o e-mail e a senha do Paulo (login normal, igual ao do app),
+   então as mesmas regras de segurança valem: só enxerga e altera os dados dele.
+   Tudo que grava aqui leva a marca "✦ Claude" (origem = claude).
+
+   Configuração: copie .env.local.example para .env.local e preencha.
+   Uso:        node scripts/diario-cli.mjs ajuda
+   Sem dependências: precisa só do Node 18+.
+   ============================================================ */
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { extname, basename, join, dirname, isAbsolute, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+import vm from 'node:vm';
+
+const require = createRequire(import.meta.url);
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
+const DTMap = require(join(RAIZ, 'web', 'js', 'mapping.js'));
+
+const TABELAS = DTMap.TABELAS;
+const DOCS = DTMap.DOCS;
+const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
+const MAX_IMG = 10 * 1024 * 1024;
+
+const AJUDA = `Diário Trading B3 — linha de comando
+
+  ajuda                                   mostra esta tela
+  whoami                                  confere o login e mostra a conta
+  list <tabela> [--de=AAAA-MM-DD] [--ate=AAAA-MM-DD]
+  get <tabela> <chave>
+  upsert <tabela> [arquivo.json]          grava 1 registro ou uma lista (sem arquivo: lê da entrada padrão)
+        --replace                         troca o registro inteiro (padrão: só atualiza os campos enviados)
+  delete <tabela> <chave>
+  doc get <config|curso|meta>
+  doc set <config|curso|meta> [arquivo.json]   (padrão: mistura com o que já existe; --replace troca tudo)
+  print <chave-da-operação> <imagem> [--legenda="texto"]
+  import <diario.js|arquivo.json> [--prints=pasta] [--sobrescrever] [--dry]
+  export [arquivo.json]                   cópia de segurança em JSON
+
+tabelas: ${TABELAS.join(', ')}
+A resposta sai em JSON na saída padrão; avisos e erros saem no stderr.`;
+
+/* ---------- ambiente ---------- */
+export function lerEnv(base = process.env, raiz = RAIZ) {
+  const env = { ...base };
+  const arq = join(raiz, '.env.local');
+  if (existsSync(arq)) {
+    for (const linha of readFileSync(arq, 'utf8').split(/\r?\n/)) {
+      if (/^\s*#/.test(linha)) continue;
+      const m = linha.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$/);
+      if (!m) continue;
+      let v = m[2];
+      if (/^(['"]).*\1$/.test(v)) v = v.slice(1, -1);
+      if (env[m[1]] === undefined || env[m[1]] === '') env[m[1]] = v;
+    }
+  }
+  return env;
+}
+
+/* ---------- cliente HTTP ---------- */
+export class Api {
+  constructor(env) {
+    this.url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+    this.anon = env.SUPABASE_ANON_KEY || '';
+    this.email = env.DIARIO_EMAIL || '';
+    this.senha = env.DIARIO_PASSWORD || '';
+    this.token = null; this.uid = null; this.seq = 0;
+  }
+
+  async req(method, caminho, { body, headers = {} } = {}) {
+    const h = { apikey: this.anon, ...headers };
+    if (this.token) h.Authorization = 'Bearer ' + this.token;
+    const res = await fetch(this.url + caminho, { method, headers: h, body });
+    const txt = await res.text();
+    let dados = null;
+    try { dados = txt ? JSON.parse(txt) : null; } catch { dados = txt; }
+    if (!res.ok) {
+      const msg = (dados && typeof dados === 'object' && (dados.message || dados.msg || dados.error_description || dados.error)) || res.statusText || 'erro';
+      const e = new Error(`${method} ${caminho.split('?')[0]} → ${res.status}: ${msg}`);
+      e.status = res.status; e.corpo = dados;
+      throw e;
+    }
+    return dados;
+  }
+
+  json(method, caminho, corpo, headers = {}) {
+    return this.req(method, caminho, { body: corpo === undefined ? undefined : JSON.stringify(corpo), headers: { 'Content-Type': 'application/json', ...headers } });
+  }
+
+  async login() {
+    if (this.token) return this;
+    const falta = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'DIARIO_EMAIL', 'DIARIO_PASSWORD'].filter((k) => !{ SUPABASE_URL: this.url, SUPABASE_ANON_KEY: this.anon, DIARIO_EMAIL: this.email, DIARIO_PASSWORD: this.senha }[k]);
+    if (falta.length) throw new Error(`Faltam no .env.local: ${falta.join(', ')}. Copie .env.local.example e preencha.`);
+    try {
+      const r = await this.json('POST', '/auth/v1/token?grant_type=password', { email: this.email, password: this.senha });
+      this.token = r.access_token; this.uid = r.user && r.user.id; this.userEmail = r.user && r.user.email;
+    } catch (e) {
+      if (e.status === 400 || e.status === 401) throw new Error('Login recusado: confira DIARIO_EMAIL e DIARIO_PASSWORD no .env.local.');
+      throw e;
+    }
+    return this;
+  }
+
+  async buscarTudo(tabela, query = 'select=*') {
+    const todos = [];
+    for (let off = 0; ; off += 1000) {
+      const lote = await this.req('GET', `/rest/v1/${tabela}?${query}&limit=1000&offset=${off}`);
+      todos.push(...lote);
+      if (lote.length < 1000) break;
+    }
+    return todos;
+  }
+
+  async linhasPorChave(tabela, chaves) {
+    const mapa = new Map();
+    const lista = [...new Set(chaves)];
+    for (let i = 0; i < lista.length; i += 80) {
+      const q = lista.slice(i, i + 80).map((c) => '"' + String(c).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"').join(',');
+      const lote = await this.req('GET', `/rest/v1/${tabela}?select=*&chave=in.(${encodeURIComponent(q)})`);
+      lote.forEach((r) => mapa.set(r.chave, r));
+    }
+    return mapa;
+  }
+
+  async upsertLinhas(tabela, linhas, ignorar = false) {
+    for (let i = 0; i < linhas.length; i += 200) {
+      await this.json('POST', `/rest/v1/${tabela}?on_conflict=user_id,chave`, linhas.slice(i, i + 200),
+        { Prefer: `resolution=${ignorar ? 'ignore' : 'merge'}-duplicates,return=minimal` });
+    }
+  }
+
+  async enviarImagem(opChave, caminho) {
+    const tipo = MIME[extname(caminho).toLowerCase()];
+    if (!tipo) throw new Error(`Formato não aceito (use png, jpg, webp ou gif): ${caminho}`);
+    const buf = readFileSync(caminho);
+    if (buf.length > MAX_IMG) throw new Error(`Imagem maior que 10 MB: ${caminho}`);
+    const arquivo = 'st/' + seg(opChave) + '/' + (Date.now() + this.seq++).toString(36) + '-' + nomeSeguro(basename(caminho));
+    await this.req('POST', `/storage/v1/object/prints/${this.uid}/${arquivo.slice(3)}`,
+      { body: buf, headers: { 'Content-Type': tipo, 'x-upsert': 'false' } });
+    return arquivo;
+  }
+
+  async apagarPrints(opChave) {
+    const dir = `${this.uid}/${seg(opChave)}`;
+    const lista = await this.json('POST', '/storage/v1/object/list/prints', { prefix: dir, limit: 1000 });
+    if (!Array.isArray(lista) || !lista.length) return 0;
+    await this.json('DELETE', '/storage/v1/object/prints', { prefixes: lista.map((f) => `${dir}/${f.name}`) });
+    return lista.length;
+  }
+}
+
+function seg(s) { return String(s).replace(/[^A-Za-z0-9._-]+/g, '_'); }
+function nomeSeguro(nome) {
+  return String(nome || 'print').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-60) || 'print';
+}
+function deepMerge(a, b) {
+  if (!ehObj(a) || !ehObj(b)) return b;
+  const o = { ...a };
+  for (const k of Object.keys(b)) o[k] = k in a ? deepMerge(a[k], b[k]) : b[k];
+  return o;
+}
+function ehObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
+function exigeTabela(t) {
+  if (!TABELAS.includes(t)) throw new Error(`Tabela desconhecida: "${t || ''}". Use: ${TABELAS.join(', ')}.`);
+  return t;
+}
+function exigeDoc(k) {
+  if (!DOCS.includes(k)) throw new Error(`Documento desconhecido: "${k || ''}". Use: ${DOCS.join(', ')}.`);
+  return k;
+}
+function lerJson(arquivo, stdin) {
+  const txt = arquivo ? readFileSync(arquivo, 'utf8') : stdin;
+  if (!txt || !String(txt).trim()) throw new Error('Nada para gravar: passe um arquivo .json ou envie o JSON pela entrada padrão.');
+  try { return JSON.parse(String(txt).replace(/^﻿/, '')); } catch (e) { throw new Error('JSON inválido: ' + e.message); }
+}
+
+/* ---------- gravação de registros ---------- */
+export async function gravar(api, tabela, recs, { merge = true, origem = 'claude' } = {}) {
+  const usados = new Map();            // ids de operação já distribuídos nesta chamada
+  for (const r of recs) {
+    if (!ehObj(r)) throw new Error('Cada registro precisa ser um objeto JSON.');
+    if (tabela === 'operacoes' && !r.id) {
+      if (!r.data) throw new Error('Operação nova precisa de "data" (AAAA-MM-DD).');
+      if (!usados.has(r.data)) {
+        const ja = await api.buscarTudo('operacoes', `select=chave&data=eq.${encodeURIComponent(r.data)}`);
+        usados.set(r.data, ja.map((x) => x.chave));
+      }
+      r.id = DTMap.novoIdOp(r.data, usados.get(r.data));
+      usados.get(r.data).push(r.id);
+    }
+  }
+  const itens = recs.map((rec) => ({ rec, row: DTMap.toRow(tabela, rec, origem) }));
+  const atuais = merge ? await api.linhasPorChave(tabela, itens.map((x) => x.row.chave)) : new Map();
+  for (const { rec, row } of itens) {
+    const a = atuais.get(row.chave);
+    if (a) {
+      row.dados = { ...(a.dados || {}), ...row.dados };
+      if (DTMap.COM_DATA[tabela] && !rec.data) { row.data = String(a.data).slice(0, 10); row.dados.data = row.data; }
+      if (tabela === 'conteudo') {
+        if (!('tipo' in rec)) row.tipo = a.tipo;
+        if (!('compartilhado' in rec)) row.compartilhado = a.compartilhado;
+      }
+    }
+    if (DTMap.COM_DATA[tabela] && !/^\d{4}-\d{2}-\d{2}$/.test(String(row.data || ''))) throw new Error(`Registro "${row.chave}" sem "data" válida (AAAA-MM-DD).`);
+    if (tabela === 'conteudo' && !DTMap.TIPOS_CONTEUDO.includes(row.tipo)) throw new Error(`"tipo" inválido em "${row.chave}". Use: ${DTMap.TIPOS_CONTEUDO.join(', ')}.`);
+    if (tabela !== 'conteudo' && DTMap.COM_DATA[tabela]) row.dados.data = row.data;
+  }
+  await api.upsertLinhas(tabela, itens.map((x) => x.row));
+  return itens.map((x) => ({ tabela, chave: x.row.chave, acao: atuais.has(x.row.chave) ? 'atualizado' : 'criado' }));
+}
+
+/* ---------- importação ---------- */
+export function lerDiario(caminho) {
+  const s = readFileSync(caminho, 'utf8').replace(/^﻿/, '').trim();
+  if (!s) throw new Error('O arquivo está vazio.');
+  try { return JSON.parse(s); } catch { /* tenta como diario.js */ }
+  const i = s.indexOf('{'), j = s.lastIndexOf('}');
+  if (i >= 0 && j > i) { try { return JSON.parse(s.slice(i, j + 1)); } catch { /* tenta executar */ } }
+  const w = {};
+  const ctx = vm.createContext({ window: w, self: w });
+  try { vm.runInContext(s, ctx, { timeout: 5000 }); } catch (e) { throw new Error('Não consegui ler o arquivo (esperado: diario.js ou JSON do diário): ' + e.message); }
+  const raw = w.DIARIO || ctx.DIARIO;
+  if (!raw || typeof raw !== 'object') throw new Error('O arquivo não define window.DIARIO.');
+  return raw;
+}
+
+export async function importar(api, arquivo, { prints, sobrescrever = false, dry = false, origem = 'importado' } = {}) {
+  const raw = lerDiario(arquivo);
+  const base = prints ? resolve(prints) : RAIZ;
+  const { docs, linhas } = DTMap.rowsFromRaw(raw, origem);
+  const porTabela = {};
+  for (const l of linhas) (porTabela[l.tabela] ||= []).push(l.row);
+
+  const res = { docs: [], tabelas: {}, prints: { enviados: 0, semImagem: 0 }, dry };
+  for (const [t, rows] of Object.entries(porTabela)) {
+    let novas = rows;
+    if (!sobrescrever && !dry) {
+      const ja = new Set((await api.buscarTudo(t, 'select=chave')).map((r) => r.chave));
+      novas = rows.filter((r) => !ja.has(r.chave));
+    }
+    res.tabelas[t] = { no_arquivo: rows.length, gravados: dry ? 0 : novas.length, ignorados_ja_existem: dry ? 0 : rows.length - novas.length };
+    if (dry && t === 'operacoes') {
+      for (const row of rows) for (const p of row.dados.prints || []) {
+        if (!p.arquivo || /^(st\/|https?:|data:)/.test(p.arquivo)) continue;
+        existsSync(isAbsolute(p.arquivo) ? p.arquivo : join(base, p.arquivo)) ? res.prints.enviados++ : res.prints.semImagem++;
+      }
+    }
+    if (dry) continue;
+    if (t === 'operacoes') {
+      for (const row of novas) {
+        for (const p of row.dados.prints || []) {
+          if (!p.arquivo || /^(st\/|https?:|data:)/.test(p.arquivo)) continue;
+          const f = isAbsolute(p.arquivo) ? p.arquivo : join(base, p.arquivo);
+          if (!existsSync(f)) { res.prints.semImagem++; continue; }
+          p.arquivo = await api.enviarImagem(row.chave, f);
+          res.prints.enviados++;
+        }
+      }
+    }
+    await api.upsertLinhas(t, novas, !sobrescrever);
+  }
+  for (const [k, dados] of Object.entries(docs)) {
+    if (!dry) {
+      const ja = await api.req('GET', `/rest/v1/documentos?select=chave&chave=eq.${k}`);
+      if (ja.length && !sobrescrever) { res.docs.push({ chave: k, acao: 'ignorado (já existe)' }); continue; }
+      await api.json('POST', '/rest/v1/documentos?on_conflict=user_id,chave', [{ chave: k, dados, origem }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    }
+    res.docs.push({ chave: k, acao: dry ? 'seria gravado' : 'gravado' });
+  }
+  return res;
+}
+
+export async function exportar(api) {
+  const raw = {};
+  for (const t of DTMap.LISTAS.concat(['conteudo'])) {
+    raw[t] = (await api.buscarTudo(t, 'select=*&order=created_at.asc')).map((r) => {
+      const rec = DTMap.fromRow(t, r);
+      for (const k of Object.keys(rec)) if (k.charAt(0) === '_') delete rec[k];
+      return rec;
+    });
+  }
+  for (const r of await api.buscarTudo('documentos', 'select=*')) raw[r.chave] = r.dados;
+  return raw;
+}
+
+/* ---------- linha de comando ---------- */
+function lerArgs(argv) {
+  const pos = [], flags = {};
+  for (const a of argv) {
+    const m = a.match(/^--([^=]+)(?:=(.*))?$/);
+    if (m) flags[m[1]] = m[2] === undefined ? true : m[2]; else pos.push(a);
+  }
+  return { pos, flags };
+}
+async function lerStdin() {
+  if (process.stdin.isTTY) return '';
+  const partes = [];
+  for await (const p of process.stdin) partes.push(p);
+  return Buffer.concat(partes).toString('utf8');
+}
+const saidaPadrao = (x) => process.stdout.write(JSON.stringify(x, null, 2) + '\n');
+
+export async function main(argv, env = lerEnv(), stdin = lerStdin, saida = saidaPadrao) {
+  const { pos, flags } = lerArgs(argv);
+  const [cmd, a1, a2] = pos;
+  if (!cmd || cmd === 'ajuda' || cmd === 'help' || flags.help) { console.log(AJUDA); return; }
+  const api = new Api(env);
+
+  switch (cmd) {
+    case 'whoami': {
+      await api.login();
+      saida({ email: api.userEmail, user_id: api.uid, projeto: api.url });
+      return;
+    }
+    case 'list': {
+      exigeTabela(a1); await api.login();
+      let q = 'select=*';
+      if (DTMap.COM_DATA[a1]) {
+        if (flags.de) q += `&data=gte.${encodeURIComponent(flags.de)}`;
+        if (flags.ate) q += `&data=lte.${encodeURIComponent(flags.ate)}`;
+        q += '&order=data.asc,chave.asc';
+      } else q += '&order=created_at.asc';
+      saida((await api.buscarTudo(a1, q)).map((r) => DTMap.fromRow(a1, r)));
+      return;
+    }
+    case 'get': {
+      exigeTabela(a1); if (!a2) throw new Error('Informe a chave.'); await api.login();
+      const r = (await api.linhasPorChave(a1, [a2])).get(a2);
+      if (!r) throw new Error(`Não achei "${a2}" em ${a1}.`);
+      saida(DTMap.fromRow(a1, r));
+      return;
+    }
+    case 'upsert': {
+      exigeTabela(a1); await api.login();
+      const dados = lerJson(a2, a2 ? '' : await stdin());
+      saida(await gravar(api, a1, Array.isArray(dados) ? dados : [dados], { merge: !flags.replace }));
+      return;
+    }
+    case 'delete': {
+      exigeTabela(a1); if (!a2) throw new Error('Informe a chave.'); await api.login();
+      const apagados = await api.json('DELETE', `/rest/v1/${a1}?chave=eq.${encodeURIComponent(a2)}`, undefined, { Prefer: 'return=representation' });
+      if (!apagados || !apagados.length) throw new Error(`Não achei "${a2}" em ${a1}.`);
+      const prints = a1 === 'operacoes' ? await api.apagarPrints(a2) : 0;
+      saida({ tabela: a1, chave: a2, apagado: true, prints_apagados: prints });
+      return;
+    }
+    case 'doc': {
+      const k = exigeDoc(a2); await api.login();
+      if (a1 === 'get') {
+        const r = await api.req('GET', `/rest/v1/documentos?select=*&chave=eq.${k}`);
+        if (!r.length) throw new Error(`O documento "${k}" ainda não existe.`);
+        saida(r[0].dados);
+      } else if (a1 === 'set') {
+        const novo = lerJson(pos[3], pos[3] ? '' : await stdin());
+        if (!ehObj(novo)) throw new Error('O documento precisa ser um objeto JSON.');
+        let dados = novo;
+        if (!flags.replace) {
+          const r = await api.req('GET', `/rest/v1/documentos?select=dados&chave=eq.${k}`);
+          if (r.length) dados = deepMerge(r[0].dados || {}, novo);
+        }
+        await api.json('POST', '/rest/v1/documentos?on_conflict=user_id,chave', [{ chave: k, dados, origem: 'claude' }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+        saida({ documento: k, gravado: true });
+      } else throw new Error('Use: doc get <nome>  ou  doc set <nome> [arquivo.json]');
+      return;
+    }
+    case 'print': {
+      if (!a1 || !a2) throw new Error('Uso: print <chave-da-operação> <imagem> [--legenda="texto"]');
+      await api.login();
+      const op = (await api.linhasPorChave('operacoes', [a1])).get(a1);
+      if (!op) throw new Error(`Não achei a operação "${a1}".`);
+      const st = await api.enviarImagem(a1, a2);
+      const novo = { arquivo: st };
+      if (typeof flags.legenda === 'string') novo.legenda = flags.legenda;
+      await gravar(api, 'operacoes', [{ id: a1, prints: [...((op.dados && op.dados.prints) || []), novo] }]);
+      saida({ operacao: a1, print: novo });
+      return;
+    }
+    case 'import': {
+      if (!a1) throw new Error('Uso: import <diario.js|arquivo.json> [--prints=pasta] [--sobrescrever] [--dry]');
+      await api.login();
+      saida(await importar(api, a1, { prints: flags.prints, sobrescrever: !!flags.sobrescrever, dry: !!flags.dry }));
+      return;
+    }
+    case 'export': {
+      await api.login();
+      const raw = await exportar(api);
+      if (a1) { writeFileSync(a1, JSON.stringify(raw, null, 2), 'utf8'); saida({ arquivo: a1, registros: Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v.length : 1])) }); }
+      else saida(raw);
+      return;
+    }
+    default:
+      throw new Error(`Comando desconhecido: "${cmd}". Rode "ajuda".`);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).catch((e) => {
+    console.error('Erro: ' + (e && e.message ? e.message : e));
+    process.exitCode = 1;
+  });
+}
