@@ -987,17 +987,18 @@ function tabEstudos() {
    Vídeos da pessoa que tenham o campo «Pasta» preenchido também são agrupados em pastas; os demais ficam soltos. */
 const PASTA_TUTORIAL = 'Tutorial de instalação da skill';
 const VIDEOS_TUTORIAL = [
-  { titulo: 'Tutorial completo', dur: '8:32', arq: '00-tutorial-completo', resumo: 'Do zero ao diário preenchido: instalar a skill, criar a sua chave e pedir ao Claude para fechar o dia. Se preferir, veja por capítulos abaixo.' },
+  { titulo: 'Tutorial completo', dur: '11:35', arq: '00-tutorial-completo', resumo: 'Do zero ao diário preenchido: instalar a skill (pelo Claude ou na mão), criar a sua chave e pedir ao Claude para fechar o dia. Se preferir, veja por capítulos abaixo.' },
   { titulo: '1 · Introdução', dur: '1:17', arq: '01-introducao', resumo: 'O que são a skill e a chave, e o que você precisa ter antes de começar.' },
-  { titulo: '2 · Instalar a skill', dur: '2:03', arq: '02-instalar-a-skill', resumo: 'Node.js e Python, extrair o zip, copiar a pasta para .claude\\skills e mostrar o arquivo oculto .env.local.' },
-  { titulo: '3 · Criar a sua chave', dur: '2:06', arq: '03-criar-a-chave', resumo: 'Conferir os números em Config, aceitar a disciplina, criar a chave no site e colar no .env.local.' },
-  { titulo: '4 · Usar no dia a dia', dur: '3:06', arq: '04-usar-no-dia-a-dia', resumo: 'Testar a conta, preparar o Profit, pedir «registre as operações do dia» e ler o resultado no Diário (prints, pré-voo e análise).' }
+  { titulo: '2 · Instalar pelo Claude (opção mais prática)', dur: '3:02', arq: '02-instalar-pelo-claude', resumo: 'Copie o texto pronto desta pasta, cole no Claude (aba Code) e aprove os pedidos de permissão um a um: ele instala o Node.js, o Python, o pandas, o matplotlib e a skill.' },
+  { titulo: '3 · Instalar a skill manualmente', dur: '2:03', arq: '03-instalar-a-skill', resumo: 'O caminho passo a passo, sem o Claude: Node.js e Python, extrair o zip, copiar a pasta para .claude\\skills e mostrar o arquivo oculto .env.local.' },
+  { titulo: '4 · Criar a sua chave', dur: '2:06', arq: '04-criar-a-chave', resumo: 'Conferir os números em Config, aceitar a disciplina, criar a chave no site e colar no .env.local. Vale para os dois caminhos de instalação.' },
+  { titulo: '5 · Usar no dia a dia', dur: '3:06', arq: '05-usar-no-dia-a-dia', resumo: 'Testar a conta, preparar o Profit, pedir «registre as operações do dia» e ler o resultado no Diário (prints, pré-voo e análise).' }
 ].map(v => ({ titulo: v.titulo, resumo: v.resumo, periodo: 'Duração ' + v.dur, arquivo: 'videos/tutorial-skill/' + v.arq + '.mp4', poster: 'videos/tutorial-skill/' + v.arq + '.jpg' }));
 /* Arquivos para baixar, dentro da pasta do tutorial. Os instaladores são links diretos oficiais (nodejs.org e python.org, versões fixas e
    conferidas); o zip da skill fica no próprio site, em web/downloads/. Para trocar a versão, mude só o href e o detalhe. */
 const DOWNLOADS_TUTORIAL = [
   { icone: '📦', titulo: 'Skill do diário (arquivo .zip)', detalhe: 'diario-trading-b3.zip · 55 KB', href: 'downloads/diario-trading-b3.zip', local: true, botao: 'Baixar a skill',
-    nota: 'Já vem com os dados do site. Falta só colar a sua chave no arquivo .env.local (veja o capítulo 3).' },
+    nota: 'Já vem com os dados do site. Falta só colar a sua chave no arquivo .env.local (veja o capítulo «Criar a sua chave»).' },
   { icone: '🟩', titulo: 'Node.js 24 (LTS) para Windows 64 bits', detalhe: 'node-v24.23.0-x64.msi · 32 MB', href: 'https://nodejs.org/dist/v24.23.0/node-v24.23.0-x64.msi', botao: 'Baixar o Node.js',
     nota: 'Abra o arquivo baixado e clique em Avançar até o fim.', oficial: ['https://nodejs.org/en/download', 'Outras versões e sistemas'] },
   { icone: '🐍', titulo: 'Python 3.14 para Windows 64 bits', detalhe: 'python-3.14.10-amd64.exe · 32 MB', href: 'https://www.python.org/ftp/python/3.14.10/python-3.14.10-amd64.exe', botao: 'Baixar o Python',
