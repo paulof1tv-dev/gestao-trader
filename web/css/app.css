@@ -151,3 +151,11 @@ a.ext{color:var(--s1);text-decoration:none;font-weight:550}a.ext:hover{text-deco
 .out{font-size:13.5px;margin-top:10px;display:grid;gap:4px}
 footer{color:var(--muted);font-size:12px;padding:0 0 30px}
 @media print{nav.tabs,.filters,.btn,#tip{display:none!important}body{background:#fff}.card{break-inside:avoid}}
+
+/* ---- aba Vídeos: pastas ---- */
+.pasta{margin:0 0 18px}
+.pasta>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer;list-style:none;font-weight:700;font-size:18px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.pasta>summary::-webkit-details-marker{display:none}
+.pasta>summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.pasta[open]>summary{background:var(--chip)}
+.pasta-ic{font-size:22px;line-height:1}

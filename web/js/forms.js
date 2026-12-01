@@ -1462,6 +1462,7 @@
       msgDuplicado: 'Já existe um vídeo com esse título.',
       campos: [
         { k: 'titulo', label: 'Título', type: 'text', req: true, w: 3 },
+        { k: 'pasta', label: 'Pasta (opcional)', type: 'text', w: 3, ph: 'Ex.: Revisões de novembro. Vídeos com a mesma pasta ficam juntos.' },
         { k: 'url', label: 'Link', type: 'url', w: 3, ph: 'https://' },
         { k: 'data', label: 'Data', type: 'date' },
         { k: 'periodo', label: 'Período', type: 'text' },

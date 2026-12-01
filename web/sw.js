@@ -8,7 +8,7 @@
    ============================================================ */
 'use strict';
 
-var VERSAO = 'dt-v2';
+var VERSAO = 'dt-v3';
 var CACHE = 'diario-b3-' + VERSAO;
 var CDN_OK = ['cdn.jsdelivr.net'];      // biblioteca do Supabase (stale-while-revalidate)
 var TIMEOUT_REDE = 4000;                // ms antes de cair para a cópia guardada
@@ -117,6 +117,8 @@ self.addEventListener('fetch', function (ev) {
   if (url.origin === self.location.origin) {
     // Sem caminhos de API aqui, mas por segurança nada de /auth ou /rest.
     if (/^\/(auth|rest|storage|realtime)\//.test(url.pathname)) return;
+    // Vídeos (arquivos grandes, tocados por trechos): direto à rede, sem passar pelo cache.
+    if (/\.(mp4|webm)$/i.test(url.pathname) || req.headers.has('range')) return;
     ev.respondWith(redePrimeiro(req, req.mode === 'navigate'));
     return;
   }

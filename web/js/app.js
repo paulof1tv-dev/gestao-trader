@@ -982,15 +982,46 @@ function tabEstudos() {
   root.append(h('section', { class: 'card' }, h('h2', { text: 'Glossário SMC' }), GLOSSARIO.map(g => h('details', { class: 'gl' }, h('summary', { text: g[0] }), h('p', { text: g[1] })))));
   return root;
 }
-function tabVideos() {
-  const add = F() ? h('div', { class: 'acts', style: 'margin-bottom:12px' }, ed('＋ Vídeo', f => f.video(null))) : null;
-  if (!D.videos.length) return h('div', null, add, empty('Nenhum vídeo ainda. Peça «vídeo»; o Claude pergunta o período e o recorte (perdas, ganhos, setup, WIN, WDO) antes de criar.'));
-  return h('div', null, add, h('div', { class: 'grid g2' }, D.videos.slice().reverse().map(v => h('section', { class: 'card' },
-    h('div', { class: 'hd' }, h('h2', { text: v.titulo || 'Vídeo' }), F() ? h('div', { class: 'acts' }, ed('Editar', f => f.video(v))) : null),
+/* ---- aba Vídeos: pastas ----
+   A pasta «Tutorial de instalação da skill» vem com o app: aparece para todas as contas (os arquivos ficam em web/videos/tutorial-skill/).
+   Vídeos da pessoa que tenham o campo «Pasta» preenchido também são agrupados em pastas; os demais ficam soltos. */
+const PASTA_TUTORIAL = 'Tutorial de instalação da skill';
+const VIDEOS_TUTORIAL = [
+  { titulo: 'Tutorial completo', dur: '8:32', arq: '00-tutorial-completo', resumo: 'Do zero ao diário preenchido: instalar a skill, criar a sua chave e pedir ao Claude para fechar o dia. Se preferir, veja por capítulos abaixo.' },
+  { titulo: '1 · Introdução', dur: '1:17', arq: '01-introducao', resumo: 'O que são a skill e a chave, e o que você precisa ter antes de começar.' },
+  { titulo: '2 · Instalar a skill', dur: '2:03', arq: '02-instalar-a-skill', resumo: 'Node.js e Python, extrair o zip, copiar a pasta para .claude\\skills e mostrar o arquivo oculto .env.local.' },
+  { titulo: '3 · Criar a sua chave', dur: '2:06', arq: '03-criar-a-chave', resumo: 'Conferir os números em Config, aceitar a disciplina, criar a chave no site e colar no .env.local.' },
+  { titulo: '4 · Usar no dia a dia', dur: '3:06', arq: '04-usar-no-dia-a-dia', resumo: 'Testar a conta, preparar o Profit, pedir «registre as operações do dia» e ler o resultado no Diário (prints, pré-voo e análise).' }
+].map(v => ({ titulo: v.titulo, resumo: v.resumo, periodo: 'Duração ' + v.dur, arquivo: 'videos/tutorial-skill/' + v.arq + '.mp4', poster: 'videos/tutorial-skill/' + v.arq + '.jpg' }));
+function videoCard(v, meu) {
+  return h('section', { class: 'card' },
+    h('div', { class: 'hd' }, h('h2', { text: v.titulo || 'Vídeo' }), meu && F() ? h('div', { class: 'acts' }, ed('Editar', f => f.video(v))) : null),
     h('p', { class: 'note', text: [v.data ? dmyFull(v.data) : '', v.periodo || '', v.recorte || ''].filter(Boolean).join(' · ') }),
     v.url ? h('p', null, extLink(v.url, 'Abrir vídeo')) : null,
-    v.arquivo ? h('video', { controls: true, preload: 'none', src: v.arquivo, style: 'width:100%;border-radius:8px;background:#000' }) : null,
-    v.resumo ? md(v.resumo) : null))));
+    v.arquivo ? h('video', Object.assign({ controls: true, preload: 'none', playsinline: true, src: v.arquivo, style: 'width:100%;border-radius:8px;background:#000' }, v.poster ? { poster: v.poster } : {})) : null,
+    v.resumo ? md(v.resumo) : null);
+}
+function pastaVideos(nome, lista, meu, abertaPadrao) {
+  state.vpastas = state.vpastas || {};
+  const aberta = nome in state.vpastas ? state.vpastas[nome] : abertaPadrao;
+  const det = h('details', { class: 'pasta' },
+    h('summary', null, h('span', { class: 'pasta-ic', 'aria-hidden': 'true', text: aberta ? '📂' : '📁' }), h('span', { text: nome }), h('span', { class: 'chip', text: lista.length + (lista.length === 1 ? ' vídeo' : ' vídeos') })),
+    h('div', { class: 'grid g2', style: 'margin-top:12px' }, lista.map(v => videoCard(v, meu))));
+  det.open = aberta;
+  det.addEventListener('toggle', () => { state.vpastas[nome] = det.open; det.querySelector('.pasta-ic').textContent = det.open ? '📂' : '📁'; });
+  return det;
+}
+function tabVideos() {
+  const add = F() ? h('div', { class: 'acts', style: 'margin-bottom:12px' }, ed('＋ Vídeo', f => f.video(null))) : null;
+  const meus = D.videos.slice().reverse();
+  const soltos = meus.filter(v => !String(v.pasta || '').trim());
+  const nomes = [];
+  meus.forEach(v => { const p = String(v.pasta || '').trim(); if (p && p !== PASTA_TUTORIAL && !nomes.includes(p)) nomes.push(p); });
+  return h('div', null, add,
+    pastaVideos(PASTA_TUTORIAL, VIDEOS_TUTORIAL, false, true),
+    nomes.map(p => pastaVideos(p, meus.filter(v => String(v.pasta || '').trim() === p), true, false)),
+    soltos.length ? h('div', { class: 'grid g2' }, soltos.map(v => videoCard(v, true)))
+      : (nomes.length ? null : empty('Nenhum vídeo seu ainda. Peça «vídeo»; o Claude pergunta o período e o recorte (perdas, ganhos, setup, WIN, WDO) antes de criar.')));
 }
 
 /* ---- aba Conteúdo: notícias, cursos, vídeos do YouTube e links (podem ser compartilhados entre contas) ---- */
@@ -1189,7 +1220,7 @@ const NOTA_ESCOPO = {
   estudos: 'Curso, semanas de estudo e lições são do grupo.',
   config: 'Contratos, feriados, checklist e critérios são do grupo. Capital, risco, limites e meta são só seus.',
   diario: 'Suas operações, alertas e relatórios.', stats: 'Calculadas só com as suas operações.', ger: 'Calculado só com as suas operações.',
-  videos: 'Seus vídeos.', conteudo: 'Suas notícias, cursos e links. Só aparecem para o outro se você marcar «compartilhar» em cada item.'
+  videos: 'Seus vídeos. A pasta «Tutorial de instalação da skill» vem com o app e aparece igual para todas as contas.', conteudo: 'Suas notícias, cursos e links. Só aparecem para o outro se você marcar «compartilhar» em cada item.'
 };
 /** "hoje 08:41", "ontem 18:20", "03/11 09:10" */
 function quando(ts) {

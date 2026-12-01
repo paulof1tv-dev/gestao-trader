@@ -4,6 +4,8 @@ O Claude escreve direto no banco online usando `scripts/diario-cli.mjs`. Ele ent
 
 Isso vale para o **Claude Code** e para o **Claude Cowork**, e cada pessoa (você e seu amigo) usa a **própria** chave no próprio computador.
 
+**Prefere ver em vídeo?** Na aba **Vídeos** do site há a pasta **Tutorial de instalação da skill** (para todas as contas): um vídeo completo de 8 minutos e quatro capítulos (introdução, instalar a skill, criar a chave, usar no dia a dia). Os arquivos ficam em `web/videos/tutorial-skill/` e a lista está em `VIDEOS_TUTORIAL`, no `web/js/app.js`.
+
 ## Ligar o Claude ao seu diário (uma vez)
 
 1. No site, entre em **Config → Chaves de acesso (API) → Criar chave** e copie a chave (`dtk_…`). Ela aparece **uma única vez**.

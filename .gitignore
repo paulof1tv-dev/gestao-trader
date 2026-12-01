@@ -24,7 +24,7 @@ PROTOCOLO_*.md
 memoria_tecnica.md
 referencias/
 setups/
-videos/
+/videos/
 *.pdf
 A_Mente_Institucional_*.html
 
@@ -37,6 +37,7 @@ scripts/*
 # Rascunhos e temporários
 .superpowers/
 _tmp/
+video-tutorial/
 *.zip
 
 # Sistema
