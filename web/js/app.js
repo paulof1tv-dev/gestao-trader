@@ -1003,7 +1003,34 @@ const DOWNLOADS_TUTORIAL = [
   { icone: '🐍', titulo: 'Python 3.14 para Windows 64 bits', detalhe: 'python-3.14.10-amd64.exe · 32 MB', href: 'https://www.python.org/ftp/python/3.14.10/python-3.14.10-amd64.exe', botao: 'Baixar o Python',
     nota: 'Na primeira tela da instalação, marque «Add python.exe to PATH» antes de instalar. Depois, no PowerShell: py -m pip install pandas matplotlib', oficial: ['https://www.python.org/downloads/windows/', 'Outras versões'] }
 ];
+/* Texto para colar no Claude (aba Code) do computador da pessoa: ele instala um passo de cada vez, pede permissão e para nos passos que são da pessoa.
+   Os nomes do winget (OpenJS.NodeJS.24, Python.Python.3.14) existem; a instalação por winget ainda não foi testada de ponta a ponta. */
+function promptInstalacao() {
+  const zip = new URL('downloads/diario-trading-b3.zip', location.href).href;
+  return [
+    'Instale no meu computador (Windows) a skill do Diário Trading B3 e o que ela precisa. Faça um passo de cada vez e peça a minha permissão antes de cada instalação.',
+    '',
+    '1. Veja o que já existe: rode `node --version`, `py --version` e `winget --version`. Instale só o que faltar.',
+    '2. Instale com o winget: `winget install --id OpenJS.NodeJS.24 -e` (Node.js 24) e `winget install --id Python.Python.3.14 -e` (Python 3.14). O Windows pode pedir confirmação de administrador: eu clico em Sim. Se não houver winget, me diga para baixar pelos links da pasta «Tutorial de instalação da skill» (aba Vídeos do site).',
+    '3. Se você instalou o Node ou o Python agora, PARE aqui: me peça para fechar e abrir de novo o app do Claude e colar este mesmo texto numa conversa nova (senão o Windows não reconhece `node` e `py`). Ao colar de novo, confira o que já está feito e continue dali.',
+    '4. Instale as bibliotecas das imagens: `py -m pip install pandas matplotlib`.',
+    '5. Baixe a skill em ' + zip + ' e extraia para `%USERPROFILE%\\.claude\\skills`, de modo que exista `%USERPROFILE%\\.claude\\skills\\diario-trading-b3\\SKILL.md`. Se essa pasta já existir, não apague nem sobrescreva: me pergunte.',
+    '6. Abra o arquivo `%USERPROFILE%\\.claude\\skills\\diario-trading-b3\\.env.local` no Bloco de Notas e me explique: no site do diário, em Config → Chaves de acesso → Criar chave, copio a chave (começa com dtk_) e colo depois de `DIARIO_CHAVE=`, sem espaço e sem aspas, e salvo. NÃO peça a minha chave no chat e NÃO leia nem mostre a linha da chave.',
+    '7. Quando eu disser que colei a chave, rode na pasta da skill `node scripts/diario-cli.mjs whoami` e confirme se o e-mail que aparece é o meu. Por fim, me diga para abrir uma conversa nova, para a skill aparecer.'
+  ].join('\n');
+}
+function copiarTexto(texto, pre) {
+  const selecionar = () => {
+    const sel = window.getSelection(), r = document.createRange();
+    r.selectNodeContents(pre); sel.removeAllRanges(); sel.addRange(r);
+    toast('Selecionei o texto: use Ctrl+C.');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(() => toast('Texto copiado. Cole na conversa do Claude.'), selecionar);
+  else selecionar();
+}
 function downloadsTutorial() {
+  const texto = promptInstalacao();
+  const pre = h('pre', { class: 'dl-pre', tabindex: 0, 'aria-label': 'Texto para colar no Claude', text: texto });
   return h('div', { class: 'dl-box' },
     h('h3', { text: 'Arquivos para baixar' }),
     h('div', { class: 'dl-grid' }, DOWNLOADS_TUTORIAL.map(d => h('section', { class: 'card dl' },
@@ -1012,7 +1039,12 @@ function downloadsTutorial() {
       h('p', { class: 'note', text: d.detalhe }),
       h('a', Object.assign({ class: 'btn primary dl-btn', href: d.href }, d.local ? { download: '' } : { rel: 'noopener noreferrer' }), '⬇ ' + d.botao),
       h('p', { class: 'dl-nota', text: d.nota }),
-      d.oficial ? h('p', { class: 'note' }, extLink(d.oficial[0], d.oficial[1])) : null))));
+      d.oficial ? h('p', { class: 'note' }, extLink(d.oficial[0], d.oficial[1])) : null))),
+    h('h3', { style: 'margin-top:18px', text: 'Ou peça ao Claude para instalar tudo' }),
+    h('section', { class: 'card dl-prompt' },
+      h('p', { class: 'dl-nota', text: 'Cole este texto numa conversa do Claude (aba Code) no seu computador. Ele instala um passo de cada vez, pede a sua permissão e para nos passos que são seus: confirmar o Windows, criar a chave e colar no arquivo.' }),
+      pre,
+      h('button', { class: 'btn primary dl-btn', type: 'button', text: '📋 Copiar o texto', onclick: () => copiarTexto(texto, pre) })));
 }
 function videoCard(v, meu) {
   return h('section', { class: 'card' },
