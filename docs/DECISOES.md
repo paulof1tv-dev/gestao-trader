@@ -46,9 +46,20 @@ Trocar de um modo para o outro não muda nenhuma tela.
 ### Como o Claude grava no banco do Paulo (decisão do Claude)
 
 - Script `scripts/diario-cli.mjs` no PC do Paulo, sem dependências (usa `fetch` do Node).
-- Entra com o e-mail e a senha do Paulo (arquivo `.env.local`, fora do repositório), então **as mesmas regras RLS valem**: o script nunca vê dados do amigo.
+- Entra como o Paulo, então **as mesmas regras RLS valem**: o script nunca vê dados do amigo. Hoje o jeito recomendado é a **chave pessoal** (`DIARIO_CHAVE`, criada em Config → Chaves de acesso); o e-mail e a senha ficam como alternativa. Veja "API com chaves pessoais" abaixo.
 - Tudo que o script grava vai com `origem = 'claude'`.
 - Com o Realtime ligado, a tela do Paulo atualiza sozinha enquanto o Claude grava.
+
+### API com chaves pessoais (Fase 2, decisão do Claude)
+
+Pedido: o Paulo e o amigo usarem o Claude Code e o Claude Cowork para analisar as operações do Profit e montar o diário individual de cada um.
+
+- **Cada pessoa cria a própria chave** (`dtk_` + 64 caracteres) em Config. Ela aparece uma vez; o banco guarda só o resumo (hash SHA-256). Máximo de 10 chaves ativas por pessoa; revogar é imediato.
+- A chave **não é uma credencial do banco**: a função `sessao` (Supabase Edge Function) troca a chave por uma **sessão real de 1 hora** do usuário dono dela. Daí em diante vale a API normal do Supabase, com as **mesmas regras de segurança (RLS)** do site. Não existe chave de administrador, e a chave `service_role` só existe dentro da função, nunca no computador de ninguém.
+- Motivo da troca por sessão (em vez de uma chave que dá acesso direto): limita o estrago se a chave vazar (1 hora de sessão, revogável) e reaproveita as regras que já foram testadas.
+- A chave de uma pessoa nunca alcança os dados privados de outra.
+- Uma skill (`skills/diario-b3`) ensina o Claude a fechar o dia: ler o Profit, mostrar o que vai gravar, **pedir confirmação** e gravar só no diário de quem é dono da chave.
+- Arquivos: `supabase/migrations/0003_chaves_de_api.sql`, `supabase/functions/sessao/`, `docs/API.md`, `docs/api/openapi.yaml`.
 
 ## Decisões do Claude para o Paulo vetar
 

@@ -2,7 +2,9 @@
 // Serve só para testar a lógica do scripts/diario-cli.mjs sem precisar de uma conta de verdade.
 import http from 'node:http';
 
-export function criarFake({ email = 'paulo@teste.com', senha = 'segredo123', uid = 'u1' } = {}) {
+export function criarFake({ email = 'paulo@teste.com', senha = 'segredo123', uid = 'u1', chaves = {} } = {}) {
+  const validos = new Set(['tok']);       // tokens de sessão que o servidor aceita agora
+  let proximo = 'tok', n = 0;
   const tabelas = {};     // nome -> Map(chave -> linha)
   const storage = new Map();   // caminho -> Buffer
   const log = [];
@@ -25,12 +27,20 @@ export function criarFake({ email = 'paulo@teste.com', senha = 'segredo123', uid
     log.push(`${req.method} ${url.pathname}${url.search}`);
     const p = url.pathname;
     try {
+      if (p === '/functions/v1/sessao') {        // troca da chave pessoal (dtk_…) por uma sessão, como a Edge Function de verdade
+        if (req.method !== 'POST') return enviar(res, 405, { erro: 'Use POST' });
+        const { token } = JSON.parse(corpo.toString() || '{}');
+        const k = chaves[token];
+        if (!k || k.revogada) return enviar(res, 401, { erro: 'Chave inválida ou revogada.' });
+        validos.add(proximo);
+        return enviar(res, 200, { access_token: proximo, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, user: { id: uid, email } });
+      }
       if (p === '/auth/v1/token') {
         const b = JSON.parse(corpo.toString());
         if (b.email !== email || b.password !== senha) return enviar(res, 400, { error: 'invalid_grant', error_description: 'Invalid login credentials' });
         return enviar(res, 200, { access_token: 'tok', user: { id: uid, email } });
       }
-      if (req.headers.authorization !== 'Bearer tok') return enviar(res, 401, { message: 'JWT inválido' });
+      if (!validos.has(String(req.headers.authorization || '').replace('Bearer ', ''))) return enviar(res, 401, { message: 'JWT expired' });
 
       let m;
       if ((m = /^\/rest\/v1\/(\w+)$/.exec(p))) {
@@ -102,7 +112,8 @@ export function criarFake({ email = 'paulo@teste.com', senha = 'segredo123', uid
   });
 
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({
-    url: `http://127.0.0.1:${server.address().port}`, tabelas, storage, log, uid, email, senha,
+    url: `http://127.0.0.1:${server.address().port}`, tabelas, storage, log, uid, email, senha, chaves,
+    expirar: () => { validos.delete(proximo); proximo = 'tok' + (++n); },       // a sessão atual deixa de valer (simula a 1 hora passando)
     fechar: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }),
   })));
 }

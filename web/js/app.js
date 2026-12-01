@@ -1055,7 +1055,7 @@ function tabConfig() {
     h('div', { class: 'acts', style: 'margin-top:8px' }, h('button', { class: 'btn', type: 'button', onclick: importar, text: 'Importar' })));
 
   const editParams = ed('Editar parâmetros', f => f.config());
-  return h('div', { class: 'grid g2' },
+  const gridCfg = h('div', { class: 'grid g2' },
     h('section', { class: 'card' },
       h('div', { class: 'hd' }, h('h2', { text: 'Parâmetros em uso' }), editParams ? h('div', { class: 'acts' }, editParams) : null),
       h('p', { class: 'note', text: state.exemplo ? 'Valores fictícios do modo exemplo (somente leitura).' : editParams ? 'Contratos, feriados e checklist são do grupo (o outro usuário também edita). Capital, risco, limites, meta e custos são só seus.' : 'Somente leitura.' }),
@@ -1073,6 +1073,59 @@ function tabConfig() {
         instalar,
         real && !nuvem ? h('button', { class: 'btn danger', type: 'button', onclick: apagarLocal, text: 'Apagar dados locais' }) : null),
       importBox));
+  return h('div', null, gridCfg, cardChaves());
+}
+
+/** Chaves pessoais de API (para o Claude Code e o Cowork). A chave aparece uma vez, na criação; no banco fica só o resumo dela. */
+function cardChaves() {
+  const S = window.DTStore;
+  if (state.exemplo || !S || S.mode !== 'cloud' || !S.user || !S.criarChave) return null;
+  const erro = e => toast((e && e.message) || 'Algo deu errado.', 'err');
+  const lista = h('div', { style: 'margin-top:12px' }), novaBox = h('div');
+  const nomeIn = h('input', { class: 'inp', type: 'text', maxlength: '60', placeholder: 'Ex.: Claude Code no notebook', 'aria-label': 'Nome da chave' });
+  function desenha(rows) {
+    lista.textContent = '';
+    if (!rows.length) { lista.append(h('p', { class: 'note', text: 'Você ainda não criou nenhuma chave.' })); return; }
+    lista.append(h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
+      h('thead', null, h('tr', null, ['Nome', 'Chave', 'Criada', 'Último uso', 'Estado', ''].map(x => h('th', { text: x })))),
+      h('tbody', null, rows.map(k => h('tr', null,
+        h('td', { text: k.nome }), h('td', null, h('code', { text: k.prefixo + '…' })), h('td', { text: quando(k.criado_em) }),
+        h('td', { text: k.ultimo_uso ? quando(k.ultimo_uso) : 'nunca' }),
+        h('td', null, k.revogado_em ? h('span', { class: 'chip', text: 'revogada' }) : h('span', { class: 'chip strong', text: 'ativa' })),
+        h('td', null, k.revogado_em ? null : h('button', { class: 'btn sm danger', type: 'button', text: 'Revogar', onclick: () => {
+          const f = F(), msg = 'Quem usa essa chave perde o acesso na hora. Não dá para desfazer.';
+          (f ? f.confirmar({ titulo: 'Revogar a chave «' + k.nome + '»?', msg: msg, ok: 'Revogar', cancel: 'Cancelar', danger: true }) : Promise.resolve(confirm(msg)))
+            .then(ok => ok ? S.revogarChave(k.id).then(() => { toast('Chave revogada.'); carrega(); }, erro) : null);
+        } }))))))));
+  }
+  function carrega() { S.listarChaves().then(desenha, e => { lista.textContent = ''; lista.append(h('p', { class: 'note', text: 'Não consegui carregar as chaves: ' + ((e && e.message) || 'erro') })); }); }
+  function mostra(r) {
+    novaBox.textContent = '';
+    const campo = h('input', { class: 'inp', type: 'text', readonly: true, value: r.token, 'aria-label': 'Chave criada', style: 'font-family:ui-monospace,Consolas,monospace;font-size:12.5px' });
+    campo.addEventListener('focus', () => campo.select());
+    novaBox.append(h('div', { class: 'banner', role: 'status', style: 'display:block;margin-top:12px' },
+      h('b', { text: 'Chave «' + r.nome + '» criada. Copie agora: ela não será mostrada de novo.' }),
+      h('div', { class: 'acts', style: 'margin-top:8px;flex-wrap:nowrap' }, campo,
+        h('button', { class: 'btn sm', type: 'button', text: 'Copiar', onclick: () => {
+          const ok = () => toast('Chave copiada.');
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(r.token).then(ok, () => { campo.select(); toast('Selecionei a chave: use Ctrl+C.'); });
+          else { campo.select(); toast('Selecionei a chave: use Ctrl+C.'); }
+        } }),
+        h('button', { class: 'btn sm', type: 'button', text: 'Já guardei', onclick: () => { novaBox.textContent = ''; } })),
+      h('p', { class: 'note', style: 'margin:8px 0 0', text: 'Cole no arquivo .env.local do seu computador (DIARIO_CHAVE=...). Trate como uma senha: quem tem a chave acessa o seu diário.' })));
+  }
+  const criar = () => {
+    const nome = nomeIn.value.trim();
+    if (!nome) { toast('Dê um nome para a chave.', 'err'); nomeIn.focus(); return; }
+    S.criarChave(nome).then(r => { nomeIn.value = ''; mostra(r); carrega(); }, erro);
+  };
+  nomeIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); criar(); } });
+  carrega();
+  return h('section', { class: 'card', style: 'margin-top:14px' },
+    h('h2', { text: 'Chaves de acesso (API)' }),
+    h('p', { class: 'note', text: 'Para o Claude Code, o Cowork e outros programas gravarem no SEU diário sem usar a sua senha. Cada chave dá acesso só ao que você mesmo já acessa aqui (o seu diário privado e as abas compartilhadas). Revogue a chave a qualquer momento.' }),
+    h('div', { class: 'acts', style: 'align-items:flex-end;flex-wrap:nowrap' }, h('label', { class: 'lbl', style: 'flex:1 1 auto' }, 'Nome da nova chave', nomeIn), h('button', { class: 'btn save', type: 'button', text: 'Criar chave', onclick: criar })),
+    novaBox, lista);
 }
 
 /* ============ cabeçalho, filtros e rota ============ */

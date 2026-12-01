@@ -77,13 +77,19 @@ export class Api {
     this.anon = env.SUPABASE_ANON_KEY || '';
     this.email = env.DIARIO_EMAIL || '';
     this.senha = env.DIARIO_PASSWORD || '';
-    this.token = null; this.uid = null; this.seq = 0;
+    this.chave = String(env.DIARIO_CHAVE || '').trim();       // chave pessoal de API (Config > Chaves de acesso): dispensa e-mail e senha
+    this.token = null; this.uid = null; this.seq = 0; this.acesso = null;
   }
 
-  async req(method, caminho, { body, headers = {} } = {}) {
+  async req(method, caminho, { body, headers = {}, _outraVez = false } = {}) {
     const h = { apikey: this.anon, ...headers };
     if (this.token) h.Authorization = 'Bearer ' + this.token;
     const res = await fetch(this.url + caminho, { method, headers: h, body });
+    if (res.status === 401 && this.chave && this.token && !_outraVez) {        // a sessão da chave dura 1 hora: renova e repete uma vez
+      this.token = null;
+      await this.login();
+      return this.req(method, caminho, { body, headers, _outraVez: true });
+    }
     const txt = await res.text();
     let dados = null;
     try { dados = txt ? JSON.parse(txt) : null; } catch { dados = txt; }
@@ -102,13 +108,29 @@ export class Api {
 
   async login() {
     if (this.token) return this;
+    if (this.chave) return this.loginComChave();
     const falta = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'DIARIO_EMAIL', 'DIARIO_PASSWORD'].filter((k) => !{ SUPABASE_URL: this.url, SUPABASE_ANON_KEY: this.anon, DIARIO_EMAIL: this.email, DIARIO_PASSWORD: this.senha }[k]);
-    if (falta.length) throw new Error(`Faltam no .env.local: ${falta.join(', ')}. Copie .env.local.example e preencha.`);
+    if (falta.length) throw new Error(`Faltam no .env.local: ${falta.join(', ')} (ou DIARIO_CHAVE no lugar de e-mail e senha). Copie .env.local.example e preencha.`);
     try {
       const r = await this.json('POST', '/auth/v1/token?grant_type=password', { email: this.email, password: this.senha });
-      this.token = r.access_token; this.uid = r.user && r.user.id; this.userEmail = r.user && r.user.email;
+      this.token = r.access_token; this.uid = r.user && r.user.id; this.userEmail = r.user && r.user.email; this.acesso = 'senha';
     } catch (e) {
       if (e.status === 400 || e.status === 401) throw new Error('Login recusado: confira DIARIO_EMAIL e DIARIO_PASSWORD no .env.local.');
+      throw e;
+    }
+    return this;
+  }
+
+  /** Troca a chave pessoal (dtk_…) por uma sessão de 1 hora desta pessoa (função "sessao" do Supabase). */
+  async loginComChave() {
+    const falta = ['SUPABASE_URL', 'SUPABASE_ANON_KEY'].filter((k) => !{ SUPABASE_URL: this.url, SUPABASE_ANON_KEY: this.anon }[k]);
+    if (falta.length) throw new Error(`Faltam no .env.local: ${falta.join(', ')}. Copie .env.local.example e preencha.`);
+    try {
+      const r = await this.json('POST', '/functions/v1/sessao', { token: this.chave });
+      this.token = r.access_token; this.uid = r.user && r.user.id; this.userEmail = r.user && r.user.email; this.acesso = 'chave';
+    } catch (e) {
+      if (e.status === 401) throw new Error('Chave recusada: confira DIARIO_CHAVE no .env.local. Ela pode ter sido revogada; crie outra em Config → Chaves de acesso.');
+      if (e.status === 404) throw new Error('A função "sessao" ainda não está publicada neste projeto do Supabase.');
       throw e;
     }
     return this;
@@ -393,7 +415,7 @@ export async function main(argv, env = lerEnv(), stdin = lerStdin, saida = saida
   switch (cmd) {
     case 'whoami': {
       await api.login();
-      saida({ email: api.userEmail, user_id: api.uid, projeto: api.url });
+      saida({ email: api.userEmail, user_id: api.uid, projeto: api.url, acesso: api.acesso });
       return;
     }
     case 'list': {

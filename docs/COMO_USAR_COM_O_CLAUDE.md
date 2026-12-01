@@ -1,8 +1,19 @@
 # Como o Claude grava no seu diário
 
-O Claude escreve direto no banco online usando `scripts/diario-cli.mjs`. Ele entra **com o seu login**, então só enxerga e altera os **seus** dados. Tudo que ele grava aparece com o selo **✦ Claude**, e a tela que você está olhando se atualiza sozinha. Você pode corrigir qualquer coisa pelas fichas (⇒ passa a ter o selo **✎ Manual**).
+O Claude escreve direto no banco online usando `scripts/diario-cli.mjs`. Ele entra **como você** (com uma chave pessoal sua), então só enxerga e altera os **seus** dados. Tudo que ele grava aparece com o selo **✦ Claude**, e a tela que você está olhando se atualiza sozinha. Você pode corrigir qualquer coisa pelas fichas (⇒ passa a ter o selo **✎ Manual**).
 
-Pré-requisito: `.env.local` preenchido (veja `docs/COMO_PUBLICAR.md`, passo 2).
+Isso vale para o **Claude Code** e para o **Claude Cowork**, e cada pessoa (você e seu amigo) usa a **própria** chave no próprio computador.
+
+## Ligar o Claude ao seu diário (uma vez)
+
+1. No site, entre em **Config → Chaves de acesso (API) → Criar chave** e copie a chave (`dtk_…`). Ela aparece **uma única vez**.
+2. Copie `.env.local.example` para `.env.local` e preencha `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `DIARIO_CHAVE`. (Sem chave, ainda dá para usar `DIARIO_EMAIL` e `DIARIO_PASSWORD`, mas a chave é melhor: não expõe sua senha e pode ser revogada.)
+3. Confira: `node scripts/diario-cli.mjs whoami` mostra o e-mail da conta. Tem que ser o seu.
+4. Para o Claude saber **fechar o dia** sozinho a partir do Profit, instale a skill `skills/diario-b3`: no Claude Code, copie a pasta para `.claude/skills/diario-b3` (neste projeto) ou `~/.claude/skills/diario-b3` (para todos os projetos); no Cowork, adicione a pasta como skill. Depois é só pedir: "fecha o meu dia".
+
+Detalhes técnicos (chamadas HTTP, contrato OpenAPI): `docs/API.md` e `docs/api/openapi.yaml`.
+
+Passo a passo de publicação do site: `docs/COMO_PUBLICAR.md`.
 
 ## Comandos
 
@@ -69,5 +80,8 @@ Pontos, bruto, líquido e R **não** precisam ser enviados: o app calcula a part
 
 ## Segurança
 
-- `.env.local` guarda sua senha: não compartilhe e não suba para o GitHub (já está no `.gitignore`).
+- `.env.local` guarda a sua chave (`DIARIO_CHAVE`): não compartilhe e não suba para o GitHub (já está no `.gitignore`).
+- A chave só alcança o que **você** alcança no site. Perdeu o computador ou mostrou a chave sem querer? Em **Config → Chaves de acesso**, clique em **Revogar** e crie outra. A senha continua a mesma.
+- Cada chave mostra o "último uso", então dá para perceber se alguém a usou.
 - O script nunca usa a chave `service_role`; ele é uma pessoa logada como você, com as mesmas regras de segurança do site.
+- Nunca use a chave do seu amigo nem peça a ele a senha dele. Cada um cria a sua.

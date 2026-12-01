@@ -278,3 +278,47 @@ test('import dos estudos: candles ao lado do diário e imagens para a pasta comp
   assert.ok(r2.docs.every((d) => /ignorado/.test(d.acao)));
   assert.equal(fake.log.filter((l) => l.includes('/storage/v1/object/compartilhado')).length, antes);     // não reenviou nada
 });
+
+test('chave pessoal (DIARIO_CHAVE): entra sem e-mail nem senha e grava como a pessoa dona da chave', async () => {
+  const chave = 'dtk_' + 'c0ffee12'.repeat(8);
+  const f2 = await criarFake({ chaves: { [chave]: { revogada: false } } });
+  const envChave = { SUPABASE_URL: f2.url, SUPABASE_ANON_KEY: 'anon', DIARIO_CHAVE: chave };       // sem DIARIO_EMAIL nem DIARIO_PASSWORD
+  try {
+    const w = await rodar(['whoami'], '', envChave);
+    assert.deepEqual(w, { email: f2.email, user_id: f2.uid, projeto: f2.url, acesso: 'chave' });
+    await rodar(['upsert', 'dias'], JSON.stringify({ data: '2026-12-02', vies: 'COMPRA', licao: 'por chave' }), envChave);
+    assert.ok(f2.tabelas.dias.has('2026-12-02') && f2.tabelas.dias_pessoal.has('2026-12-02'));
+    assert.ok(f2.log.some((l) => l.includes('/functions/v1/sessao')));
+    assert.ok(!f2.log.some((l) => l.includes('/auth/v1/token')), 'não pediu login por senha');
+    // a chave tem prioridade sobre e-mail e senha
+    const w2 = await rodar(['whoami'], '', { ...envChave, DIARIO_EMAIL: 'outro@x.com', DIARIO_PASSWORD: 'errada' });
+    assert.equal(w2.acesso, 'chave');
+  } finally { await f2.fechar(); }
+});
+
+test('chave pessoal: revogada, inventada ou função ainda não publicada dão mensagens claras', async () => {
+  const chave = 'dtk_' + 'ab'.repeat(32);
+  const f2 = await criarFake({ chaves: { [chave]: { revogada: true } } });
+  try {
+    const base = { SUPABASE_URL: f2.url, SUPABASE_ANON_KEY: 'anon' };
+    await assert.rejects(() => rodar(['whoami'], '', { ...base, DIARIO_CHAVE: chave }), /Chave recusada.*revogada/);
+    await assert.rejects(() => rodar(['whoami'], '', { ...base, DIARIO_CHAVE: 'dtk_' + 'ff'.repeat(32) }), /Chave recusada/);
+    await assert.rejects(() => rodar(['whoami'], '', { SUPABASE_ANON_KEY: 'anon', DIARIO_CHAVE: chave }), /Faltam.*SUPABASE_URL/);
+  } finally { await f2.fechar(); }
+  await assert.rejects(() => rodar(['whoami'], '', {}), /DIARIO_CHAVE no lugar de e-mail e senha/);
+});
+
+test('chave pessoal: quando a sessão de 1 hora vence, o script renova sozinho e repete a chamada', async () => {
+  const chave = 'dtk_' + '12'.repeat(32);
+  const f2 = await criarFake({ chaves: { [chave]: { revogada: false } } });
+  const envChave = { SUPABASE_URL: f2.url, SUPABASE_ANON_KEY: 'anon', DIARIO_CHAVE: chave };
+  try {
+    const api = new Api(envChave);
+    await api.login();
+    await api.json('POST', '/rest/v1/setups?on_conflict=chave', [{ chave: 'S1', dados: { nome: 'a' }, origem: 'claude' }]);
+    f2.expirar();                                                   // a sessão atual deixa de valer
+    await api.json('POST', '/rest/v1/setups?on_conflict=chave', [{ chave: 'S2', dados: { nome: 'b' }, origem: 'claude' }]);
+    assert.ok(f2.tabelas.setups.has('S2'), 'a segunda gravação passou depois da renovação');
+    assert.equal(f2.log.filter((l) => l.includes('/functions/v1/sessao')).length, 2);     // entrou duas vezes
+  } finally { await f2.fechar(); }
+});

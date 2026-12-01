@@ -315,6 +315,33 @@
     }, function (e) { throw fail(e); });
   }
 
+  /* ---------------- chaves de API (Config > Chaves de acesso) ---------------- */
+  var COLS_CHAVE = 'id, nome, prefixo, criado_em, ultimo_uso, revogado_em';     // o resumo da chave (hash) nunca sai do banco
+  function chaveOk() {
+    if (!cloud) throw new Error('As chaves de acesso só existem na versão online (com conta).');
+    guardaEscrita();
+  }
+  function listarChaves() {
+    if (!cloud || !sb || !user) return Promise.resolve([]);
+    return sb.from('api_tokens').select(COLS_CHAVE).order('criado_em', { ascending: false }).then(function (r) {
+      if (r.error) throw fail(r.error);
+      return r.data || [];
+    }, function (e) { throw fail(e); });
+  }
+  /** Cria uma chave nova e devolve {id, nome, prefixo, token}. O texto da chave (token) só existe nesta resposta. */
+  function criarChave(nome) {
+    return Promise.resolve().then(function () { chaveOk(); return sb.rpc('criar_api_token', { p_nome: nome }); }).then(function (r) {
+      if (r.error) throw fail(r.error);
+      return r.data;
+    }, function (e) { throw e instanceof Error && e.cause ? e : fail(e); });
+  }
+  function revogarChave(id) {
+    return Promise.resolve().then(function () { chaveOk(); return sb.rpc('revogar_api_token', { p_id: id }); }).then(function (r) {
+      if (r.error) throw fail(r.error);
+      return !!r.data;
+    }, function (e) { throw e instanceof Error && e.cause ? e : fail(e); });
+  }
+
   /* ---------------- leitura ---------------- */
   function loadAll() {
     if (!cloud) { restoreLocal(); lastLoad = Date.now(); return Promise.resolve(); }
@@ -919,6 +946,7 @@
     loadAll: loadAll, raw: raw, get: get, has: has, list: list, doc: doc, docRow: docRow,
     save: save, remove: remove, saveDoc: saveDoc,
     historico: historico, ultimaEdicao: ultimaEdicao, setNome: setNome, imagemEstudo: imagemEstudo,
+    listarChaves: listarChaves, criarChave: criarChave, revogarChave: revogarChave,
     onChange: onChange, startRealtime: startRealtime, stopRealtime: stopRealtime,
     uploadPrint: uploadPrint, printUrl: printUrl, deletePrint: deletePrint, removePrints: removePrints,
     importAll: importAll, exportData: exportData, seedSeNovo: seedSeNovo, resetLocal: resetLocal,

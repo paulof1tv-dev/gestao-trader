@@ -1,0 +1,116 @@
+# API do Diário de Trading B3
+
+Para o **Claude Code**, o **Claude Cowork** e qualquer programa lerem e gravarem no diário **sem usar a sua senha**.
+
+> **Resumo:** você cria uma **chave pessoal** no site, o programa troca a chave por uma **sessão de 1 hora** e, com ela, usa a API normal do Supabase (REST e Storage). A segurança fica no banco: a sua chave só alcança o que **você** alcança no site.
+
+## 1. Criar a chave
+
+No site: **Config → Chaves de acesso (API) → Criar chave**. Dê um nome (por exemplo, "Claude Code no notebook").
+
+- A chave começa com `dtk_` e **aparece uma única vez**. Copie na hora.
+- Guarde como uma senha. Quem tem a chave acessa o seu diário.
+- No banco fica só um resumo (hash). Nem a gente consegue ver a chave depois.
+- Dá para **revogar** a qualquer momento (a lista mostra o último uso de cada chave). Cada pessoa vê e revoga **só as próprias** chaves.
+
+## 2. Usar com o script do Claude (recomendado)
+
+No arquivo `.env.local` (copie de `.env.local.example`):
+
+```text
+SUPABASE_URL=https://SEU-PROJETO.supabase.co
+SUPABASE_ANON_KEY=<chave pública "anon">
+DIARIO_CHAVE=dtk_...
+```
+
+Depois, por exemplo:
+
+```bash
+node scripts/diario-cli.mjs whoami                       # confere de quem é a chave
+node scripts/diario-cli.mjs list operacoes --de=2026-12-01
+node scripts/diario-cli.mjs upsert operacoes operacao.json
+```
+
+Veja os comandos em `docs/COMO_USAR_COM_O_CLAUDE.md`. O script renova a sessão sozinho quando ela vence.
+
+## 3. Usar direto, por HTTP (Cowork, curl, outros programas)
+
+A descrição completa está em [`docs/api/openapi.yaml`](api/openapi.yaml).
+
+### 3.1 Trocar a chave por uma sessão
+
+```bash
+curl -s -X POST "$SUPABASE_URL/functions/v1/sessao" \
+  -H "apikey: $SUPABASE_ANON_KEY" -H "Content-Type: application/json" \
+  -d "{\"token\":\"$DIARIO_CHAVE\"}"
+```
+
+Resposta (200):
+
+```json
+{ "access_token": "eyJ...", "refresh_token": "...", "token_type": "bearer", "expires_in": 3600,
+  "expires_at": 1796100000, "user": { "id": "…", "email": "…" } }
+```
+
+`401` = chave inválida ou revogada. A sessão dura **1 hora**; quando vencer, repita a troca.
+
+### 3.2 Chamar a API
+
+Em todas as chamadas: `apikey: <chave pública anon>` e `Authorization: Bearer <access_token>`.
+
+```bash
+# listar
+curl -s "$SUPABASE_URL/rest/v1/operacoes?select=*&data=gte.2026-12-01&order=data.asc" \
+  -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# gravar (cria ou atualiza pela chave)
+curl -s -X POST "$SUPABASE_URL/rest/v1/operacoes?on_conflict=user_id,chave" \
+  -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=representation" \
+  -d '[{"chave":"2026-12-01-01","data":"2026-12-01","origem":"claude",
+        "dados":{"ativo":"WIN","direcao":"COMPRA","setup":"S2","hora_entrada":"09:41","hora_saida":"09:58",
+                 "preco_entrada":128450,"stop_inicial":128350,"preco_saida":128620,"contratos":1}}]'
+```
+
+- Cada linha tem `chave` (o id do registro), `data` (nas tabelas com data), `origem` (`claude`, `manual` ou `importado`) e `dados` (o registro no formato do diário).
+- **Atenção:** pelo REST o campo `dados` é **trocado inteiro**. Para atualizar só alguns campos, o script (`diario-cli.mjs upsert`) mistura com o que já existe.
+- O alvo do `on_conflict` é **`chave`** nas tabelas compartilhadas e **`user_id,chave`** nas privadas.
+- Pontos, bruto, líquido e R **não** devem ser enviados: o app calcula.
+
+### 3.3 Prints (imagens das operações)
+
+```bash
+curl -s -X POST "$SUPABASE_URL/storage/v1/object/prints/<user_id>/<chave-da-operação>/<arquivo>.png" \
+  -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $ACCESS_TOKEN" -H "Content-Type: image/png" \
+  --data-binary @print.png
+```
+
+Depois acrescente na operação, em `dados.prints`: `{"arquivo":"st/<chave-da-operação>/<arquivo>.png","legenda":"…"}`. O script `print` faz tudo isso.
+
+## 4. O que é compartilhado e o que é só seu
+
+| Compartilhado (as duas contas leem e editam; cada mudança entra no histórico) | Só seu |
+|---|---|
+| `setups`, `agenda`, `dias` (pré-abertura), `estudos`, `licoes` | `operacoes`, `alertas`, `videos`, `conteudo`, `dias_pessoal` |
+| `documentos_compartilhados`: `config`, `curso`, `disciplina`, `backtests`, `backtests_candles` | `documentos`: `meta`, `config_pessoal`, `disciplina_pessoal` |
+
+No REST o dia está em **duas tabelas**: `dias` (pré-abertura, do grupo) e `dias_pessoal` (relatório do dia: `licao`, `seguiu_regras`, `violou_stop_diario`, `sem_operacao_motivo`, `notas`). O script junta e separa sozinho.
+
+## 5. Segurança
+
+- A chave dá exatamente o acesso que **você** tem no site. Não existe "chave de administrador".
+- A chave de uma pessoa **nunca** alcança os dados privados de outra (testado no banco).
+- Ninguém consegue apagar nem editar o histórico de edições.
+- Revogou a chave? Ela deixa de trocar sessão na hora. Uma sessão já aberta termina em até 1 hora.
+- Nunca coloque a chave em repositórios, prints ou mensagens. O `.env.local` já está no `.gitignore`.
+- Para quem usa o **Cowork**: libere o domínio do seu projeto (`*.supabase.co`) na lista de acesso à rede do ambiente, se ele bloquear por padrão.
+
+## 6. Erros comuns
+
+| Resposta | Significa |
+|---|---|
+| `401` na troca de chave | chave errada, revogada ou com espaço sobrando |
+| `404` na troca de chave | a função `sessao` ainda não foi publicada no projeto |
+| `401 JWT expired` | a sessão de 1 hora venceu: troque a chave de novo |
+| `403`/`42501` ao gravar | tentou gravar onde a sua conta não tem permissão |
+| `409` ao gravar | falta o `on_conflict` certo (veja 3.2) |

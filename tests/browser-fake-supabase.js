@@ -112,6 +112,21 @@
       updateUser: function () { return Promise.resolve({ error: null }); }
     },
     from: function (t) { return new Q(t); },
+    rpc: function (nome, args) {
+      return rede().then(function () {
+        var db = load(), lin = db.api_tokens = db.api_tokens || [];
+        if (nome === 'criar_api_token') {
+          if (!args.p_nome || !args.p_nome.trim()) return { data: null, error: { message: 'Dê um nome para a chave.' } };
+          var tok = 'dtk_' + (Date.now().toString(16) + Math.random().toString(16).slice(2)).padEnd(64, '0').slice(0, 64);
+          var r = { id: 'k' + (lin.length + 1), user_id: USER.id, nome: args.p_nome.trim(), prefixo: tok.slice(0, 12), token_hash: 'h-' + tok, criado_em: ts(), ultimo_uso: null, revogado_em: null };
+          lin.push(r); save(db);
+          return { data: { id: r.id, nome: r.nome, prefixo: r.prefixo, token: tok }, error: null };
+        }
+        var k = lin.filter(function (x) { return x.id === args.p_id && !x.revogado_em; })[0];
+        if (k) { k.revogado_em = ts(); save(db); }
+        return { data: !!k, error: null };
+      });
+    },
     storage: { from: function () { return bucket; } },
     channel: function () { var ch = { on: function (a, b, cb) { rtCb = cb; return ch; }, subscribe: function (cb) { cb('SUBSCRIBED'); return ch; } }; return ch; },
     removeChannel: function () {}

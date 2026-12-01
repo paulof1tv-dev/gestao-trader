@@ -1,0 +1,184 @@
+openapi: 3.0.3
+info:
+  title: API do Diário de Trading B3
+  version: 1.0.0
+  description: |
+    Troque a chave pessoal (`dtk_…`, criada em Config → Chaves de acesso) por uma sessão de 1 hora e use a API
+    normal do Supabase (REST e Storage). A segurança é do banco (RLS): a sessão só alcança o que a pessoa dona
+    da chave alcança no site.
+
+    Compartilhado (as contas leem e editam o mesmo registro): `setups`, `agenda`, `dias`, `estudos`, `licoes`,
+    `documentos_compartilhados`. Só da pessoa: `operacoes`, `alertas`, `videos`, `conteudo`, `dias_pessoal`, `documentos`.
+servers:
+  - url: https://{projeto}.supabase.co
+    variables:
+      projeto: { default: SEU-PROJETO, description: "Ref do projeto Supabase (Project Settings > API > Project URL)" }
+components:
+  securitySchemes:
+    apikey:
+      type: apiKey
+      in: header
+      name: apikey
+      description: Chave pública "anon" do projeto.
+    sessao:
+      type: http
+      scheme: bearer
+      description: "`access_token` devolvido por POST /functions/v1/sessao (vale 1 hora)."
+  parameters:
+    tabela:
+      name: tabela
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [setups, agenda, dias, estudos, licoes, documentos_compartilhados, operacoes, alertas, videos, conteudo, dias_pessoal, documentos, historico]
+    filtro_chave:
+      name: chave
+      in: query
+      schema: { type: string, example: "eq.2026-12-01-01" }
+      description: "Filtro do PostgREST, ex.: `eq.2026-12-01-01` ou `in.(a,b)`."
+    filtro_data:
+      name: data
+      in: query
+      schema: { type: string, example: "gte.2026-12-01" }
+      description: "Filtro por data (tabelas com data), ex.: `gte.2026-12-01`."
+  schemas:
+    Sessao:
+      type: object
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        token_type: { type: string, example: bearer }
+        expires_in: { type: integer, example: 3600 }
+        expires_at: { type: integer }
+        user:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string }
+    Erro:
+      type: object
+      properties:
+        erro: { type: string }
+    Linha:
+      type: object
+      required: [chave, dados]
+      description: Uma linha de registro. `dados` guarda o registro no formato do diário.
+      properties:
+        chave: { type: string, description: "Identificador do registro (ex.: `2026-12-01-01` para operação, a data para dia)." }
+        data: { type: string, format: date, description: "Só nas tabelas com data (agenda, dias, operacoes, alertas, licoes, dias_pessoal)." }
+        origem: { type: string, enum: [claude, manual, importado] }
+        dados: { type: object, additionalProperties: true }
+    Operacao:
+      type: object
+      description: "Conteúdo de `dados` de uma operação. Pontos, bruto, líquido e R NÃO são enviados: o app calcula."
+      properties:
+        ativo: { type: string, enum: [WIN, WDO] }
+        direcao: { type: string, enum: [COMPRA, VENDA] }
+        setup: { type: string, example: S2, description: "S1, S2, S3 ou `nenhum`" }
+        hora_entrada: { type: string, example: "09:41", description: "Horário de Brasília (HH:MM)" }
+        hora_saida: { type: string, example: "09:58" }
+        preco_entrada: { type: number }
+        stop_inicial: { type: number }
+        alvos: { type: array, items: { type: number } }
+        preco_saida: { type: number }
+        contratos: { type: integer }
+        motivos_entrada: { type: array, items: { type: string } }
+        motivo_saida: { type: string }
+        contexto_htf: { type: string }
+        estado_emocional: { type: integer, minimum: 1, maximum: 5 }
+        erros: { type: array, items: { type: string } }
+        nota_execucao: { type: string, enum: [A, B, C] }
+        seguiu_regras: { type: boolean }
+        obs: { type: string }
+        prints:
+          type: array
+          items:
+            type: object
+            properties:
+              arquivo: { type: string, example: "st/2026-12-01-01/abc-print.png" }
+              legenda: { type: string }
+paths:
+  /functions/v1/sessao:
+    post:
+      summary: Troca a chave pessoal por uma sessão de 1 hora
+      security: [{ apikey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, pattern: "^dtk_[0-9a-f]{64}$" }
+      responses:
+        "200": { description: Sessão aberta, content: { application/json: { schema: { $ref: "#/components/schemas/Sessao" } } } }
+        "401": { description: Chave inválida ou revogada, content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } } }
+        "404": { description: A função ainda não foi publicada neste projeto }
+  /rest/v1/{tabela}:
+    parameters:
+      - $ref: "#/components/parameters/tabela"
+    get:
+      summary: Lista registros (só os que a sua conta pode ver)
+      security: [{ apikey: [], sessao: [] }]
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: "*" } }
+        - { name: order, in: query, schema: { type: string, example: "data.asc" } }
+        - { name: limit, in: query, schema: { type: integer } }
+        - $ref: "#/components/parameters/filtro_chave"
+        - $ref: "#/components/parameters/filtro_data"
+      responses:
+        "200": { description: Lista de linhas, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Linha" } } } } }
+    post:
+      summary: Cria ou atualiza linhas (upsert)
+      description: |
+        Use `on_conflict=chave` nas tabelas compartilhadas e `on_conflict=user_id,chave` nas privadas, com o cabeçalho
+        `Prefer: resolution=merge-duplicates`. O campo `dados` é trocado inteiro (o script `diario-cli.mjs upsert` mistura com o existente).
+      security: [{ apikey: [], sessao: [] }]
+      parameters:
+        - { name: on_conflict, in: query, required: true, schema: { type: string, enum: [chave, "user_id,chave"] } }
+        - { name: Prefer, in: header, schema: { type: string, example: "resolution=merge-duplicates,return=representation" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, items: { $ref: "#/components/schemas/Linha" } }
+      responses:
+        "201": { description: Gravado }
+        "401": { description: Sessão vencida (troque a chave de novo) }
+        "403": { description: Sem permissão nesta tabela }
+    delete:
+      summary: Exclui registros que casem com o filtro (em tabela compartilhada, some para todas as contas)
+      security: [{ apikey: [], sessao: [] }]
+      parameters:
+        - { name: chave, in: query, required: true, schema: { type: string, example: "eq.2026-12-01-01" } }
+      responses:
+        "204": { description: Excluído }
+  /storage/v1/object/prints/{caminho}:
+    post:
+      summary: Envia o print de uma operação (pasta privada da sua conta)
+      description: "Caminho: `<user_id>/<chave-da-operação>/<arquivo>`. Depois acrescente o print em `dados.prints` da operação."
+      security: [{ apikey: [], sessao: [] }]
+      parameters:
+        - { name: caminho, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          image/png: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+      responses:
+        "200": { description: Enviado }
+  /storage/v1/object/compartilhado/{caminho}:
+    post:
+      summary: Envia uma imagem de estudo para a pasta compartilhada (todas as contas leem)
+      security: [{ apikey: [], sessao: [] }]
+      parameters:
+        - { name: caminho, in: path, required: true, schema: { type: string, example: "estudos/2026-12-01/dia.png" } }
+      requestBody:
+        required: true
+        content:
+          image/png: { schema: { type: string, format: binary } }
+      responses:
+        "200": { description: Enviado }

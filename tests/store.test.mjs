@@ -29,7 +29,7 @@ function fakeSupabase({ userId = 'u1', email = 'paulo@teste.com' } = {}) {
 
   class Q {
     constructor(t) { this.t = t; this.op = 'select'; this.f = []; this.retornaUm = false; }
-    select() { return this; }
+    select(c) { if (typeof c === 'string' && c.trim() !== '*') this.cols = c.split(',').map((s) => s.trim()); return this; }
     order() { return this; }
     limit(n) { this.lim = n; return this; }
     range(a, b) { this.faixa = [a, b]; return this; }
@@ -47,6 +47,7 @@ function fakeSupabase({ userId = 'u1', email = 'paulo@teste.com' } = {}) {
       const casa = (x) => this.f.every(([k, fn]) => fn(x[k]));
       if (this.op === 'select') {
         let r = linhas.filter(casa);
+        if (this.cols) r = r.map((x) => Object.fromEntries(this.cols.map((k) => [k, x[k]])));      // só as colunas pedidas, como o banco
         const [a, b] = this.faixa || [0, 999];
         r = this.faixa ? r.slice(a, b + 1) : r;
         if (this.lim) r = r.slice(0, this.lim);
@@ -87,6 +88,24 @@ function fakeSupabase({ userId = 'u1', email = 'paulo@teste.com' } = {}) {
       signOut: async () => ({ error: null }),
     },
     from: (t) => new Q(t),
+    rpc: async (nome, args) => {
+      st.chamadas.push('rpc ' + nome);
+      if (st.falhaRede) throw new Error('Failed to fetch');
+      const lin = (db.api_tokens = db.api_tokens || []);
+      if (nome === 'criar_api_token') {
+        if (!args.p_nome || !args.p_nome.trim()) return { data: null, error: { message: 'Dê um nome para a chave.' } };
+        const t = ('dtk_' + String(lin.length + 1).padStart(2, '0')).padEnd(68, 'f');
+        const r = { id: 'k' + (lin.length + 1), user_id: userId, nome: args.p_nome.trim(), prefixo: t.slice(0, 12), token_hash: 'hash-' + t, criado_em: stamp(), ultimo_uso: null, revogado_em: null };
+        lin.push(r);
+        return { data: { id: r.id, nome: r.nome, prefixo: r.prefixo, token: t }, error: null };
+      }
+      if (nome === 'revogar_api_token') {
+        const r = lin.find((x) => x.id === args.p_id && x.user_id === userId && !x.revogado_em);
+        if (r) r.revogado_em = stamp();
+        return { data: !!r, error: null };
+      }
+      return { data: null, error: { message: 'função desconhecida' } };
+    },
     storage: { from: () => bucket },
     channel: () => { const ch = { on: (_a, _b, cb) => { st.rtCb = cb; return ch; }, subscribe: (cb) => { st.status = cb; cb('SUBSCRIBED'); return ch; } }; return ch; },
     removeChannel: () => {},
@@ -441,4 +460,33 @@ test('nuvem: o amigo vê o compartilhado do Paulo, edita sem virar dono, e o his
   assert.equal((await Store.historico({ tabela: 'setups' })).length, 2);
   await Store.setNome('Marcos Silva');
   assert.equal(sup.db.perfis[0].nome, 'Marcos Silva');
+});
+
+test('chaves de API: criar, listar (sem o resumo) e revogar; só na versão online', async () => {
+  const sup = fakeSupabase();
+  const { Store } = novoNavegador({ cloud: true, sup });
+  await Store.init(); await Store.loadAll();
+  const k = await Store.criarChave('  Claude Code no notebook ');
+  assert.equal(k.nome, 'Claude Code no notebook');
+  assert.match(k.token, /^dtk_/); assert.equal(k.prefixo, k.token.slice(0, 12));
+  await Store.criarChave('Cowork');
+  const lista = await Store.listarChaves();
+  assert.deepEqual(plain(lista.map((x) => x.nome)).sort(), ['Claude Code no notebook', 'Cowork']);
+  assert.ok(lista.every((x) => !('token_hash' in x) && !('token' in x)));                // o resumo e o texto da chave nunca voltam na listagem
+  assert.ok(lista.every((x) => x.revogado_em === null));
+  assert.equal(await Store.revogarChave(k.id), true);
+  assert.equal(await Store.revogarChave(k.id), false);                                    // já estava revogada
+  assert.ok((await Store.listarChaves()).find((x) => x.id === k.id).revogado_em);
+  await assert.rejects(() => Store.criarChave('   '), /nome/i);
+});
+
+test('chaves de API: no modo local não existem, e sem rede não dá para criar', async () => {
+  const { Store } = novoNavegador();
+  await Store.init();
+  assert.deepEqual(plain(await Store.listarChaves()), []);
+  await assert.rejects(() => Store.criarChave('x'), /versão online/);
+  const sup = fakeSupabase(); sup.st.logado = false;
+  const nuvem = novoNavegador({ cloud: true, sup });
+  await nuvem.Store.init();
+  await assert.rejects(() => nuvem.Store.criarChave('x'), /Entre na sua conta/);
 });
