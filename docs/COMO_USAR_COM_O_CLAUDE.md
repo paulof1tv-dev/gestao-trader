@@ -4,7 +4,7 @@ O Claude escreve direto no banco online usando `scripts/diario-cli.mjs`. Ele ent
 
 Isso vale para o **Claude Code** e para o **Claude Cowork**, e cada pessoa (você e seu amigo) usa a **própria** chave no próprio computador.
 
-**Prefere ver em vídeo?** Na aba **Vídeos** do site há a pasta **Tutorial de instalação da skill** (para todas as contas): um vídeo completo de 8 minutos e quatro capítulos (introdução, instalar a skill, criar a chave, usar no dia a dia). Os arquivos ficam em `web/videos/tutorial-skill/` e a lista está em `VIDEOS_TUTORIAL`, no `web/js/app.js`.
+**Prefere ver em vídeo?** Na aba **Vídeos** do site há a pasta **Tutorial de instalação da skill** (para todas as contas): um vídeo completo de 8 minutos e quatro capítulos (introdução, instalar a skill, criar a chave, usar no dia a dia). A mesma pasta traz os **downloads**: o zip da skill (`web/downloads/diario-trading-b3.zip`) e os instaladores oficiais do Node.js 24 e do Python 3.14 para Windows. Os vídeos ficam em `web/videos/tutorial-skill/`; as listas estão em `VIDEOS_TUTORIAL` e `DOWNLOADS_TUTORIAL`, no `web/js/app.js` (para atualizar uma versão, troque só o link e o detalhe).
 
 ## Ligar o Claude ao seu diário (uma vez)
 

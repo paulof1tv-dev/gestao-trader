@@ -993,6 +993,27 @@ const VIDEOS_TUTORIAL = [
   { titulo: '3 · Criar a sua chave', dur: '2:06', arq: '03-criar-a-chave', resumo: 'Conferir os números em Config, aceitar a disciplina, criar a chave no site e colar no .env.local.' },
   { titulo: '4 · Usar no dia a dia', dur: '3:06', arq: '04-usar-no-dia-a-dia', resumo: 'Testar a conta, preparar o Profit, pedir «registre as operações do dia» e ler o resultado no Diário (prints, pré-voo e análise).' }
 ].map(v => ({ titulo: v.titulo, resumo: v.resumo, periodo: 'Duração ' + v.dur, arquivo: 'videos/tutorial-skill/' + v.arq + '.mp4', poster: 'videos/tutorial-skill/' + v.arq + '.jpg' }));
+/* Arquivos para baixar, dentro da pasta do tutorial. Os instaladores são links diretos oficiais (nodejs.org e python.org, versões fixas e
+   conferidas); o zip da skill fica no próprio site, em web/downloads/. Para trocar a versão, mude só o href e o detalhe. */
+const DOWNLOADS_TUTORIAL = [
+  { icone: '📦', titulo: 'Skill do diário (arquivo .zip)', detalhe: 'diario-trading-b3.zip · 55 KB', href: 'downloads/diario-trading-b3.zip', local: true, botao: 'Baixar a skill',
+    nota: 'Já vem com os dados do site. Falta só colar a sua chave no arquivo .env.local (veja o capítulo 3).' },
+  { icone: '🟩', titulo: 'Node.js 24 (LTS) para Windows 64 bits', detalhe: 'node-v24.23.0-x64.msi · 32 MB', href: 'https://nodejs.org/dist/v24.23.0/node-v24.23.0-x64.msi', botao: 'Baixar o Node.js',
+    nota: 'Abra o arquivo baixado e clique em Avançar até o fim.', oficial: ['https://nodejs.org/en/download', 'Outras versões e sistemas'] },
+  { icone: '🐍', titulo: 'Python 3.14 para Windows 64 bits', detalhe: 'python-3.14.10-amd64.exe · 32 MB', href: 'https://www.python.org/ftp/python/3.14.10/python-3.14.10-amd64.exe', botao: 'Baixar o Python',
+    nota: 'Na primeira tela da instalação, marque «Add python.exe to PATH» antes de instalar. Depois, no PowerShell: py -m pip install pandas matplotlib', oficial: ['https://www.python.org/downloads/windows/', 'Outras versões'] }
+];
+function downloadsTutorial() {
+  return h('div', { class: 'dl-box' },
+    h('h3', { text: 'Arquivos para baixar' }),
+    h('div', { class: 'dl-grid' }, DOWNLOADS_TUTORIAL.map(d => h('section', { class: 'card dl' },
+      h('div', { class: 'dl-ic', 'aria-hidden': 'true', text: d.icone }),
+      h('h4', { text: d.titulo }),
+      h('p', { class: 'note', text: d.detalhe }),
+      h('a', Object.assign({ class: 'btn primary dl-btn', href: d.href }, d.local ? { download: '' } : { rel: 'noopener noreferrer' }), '⬇ ' + d.botao),
+      h('p', { class: 'dl-nota', text: d.nota }),
+      d.oficial ? h('p', { class: 'note' }, extLink(d.oficial[0], d.oficial[1])) : null))));
+}
 function videoCard(v, meu) {
   return h('section', { class: 'card' },
     h('div', { class: 'hd' }, h('h2', { text: v.titulo || 'Vídeo' }), meu && F() ? h('div', { class: 'acts' }, ed('Editar', f => f.video(v))) : null),
@@ -1001,11 +1022,13 @@ function videoCard(v, meu) {
     v.arquivo ? h('video', Object.assign({ controls: true, preload: 'none', playsinline: true, src: v.arquivo, style: 'width:100%;border-radius:8px;background:#000' }, v.poster ? { poster: v.poster } : {})) : null,
     v.resumo ? md(v.resumo) : null);
 }
-function pastaVideos(nome, lista, meu, abertaPadrao) {
+function pastaVideos(nome, lista, meu, abertaPadrao, extra, nExtra) {
   state.vpastas = state.vpastas || {};
   const aberta = nome in state.vpastas ? state.vpastas[nome] : abertaPadrao;
   const det = h('details', { class: 'pasta' },
-    h('summary', null, h('span', { class: 'pasta-ic', 'aria-hidden': 'true', text: aberta ? '📂' : '📁' }), h('span', { text: nome }), h('span', { class: 'chip', text: lista.length + (lista.length === 1 ? ' vídeo' : ' vídeos') })),
+    h('summary', null, h('span', { class: 'pasta-ic', 'aria-hidden': 'true', text: aberta ? '📂' : '📁' }), h('span', { text: nome }),
+      h('span', { class: 'chip', text: lista.length + (lista.length === 1 ? ' vídeo' : ' vídeos') + (nExtra ? ' · ' + nExtra + ' downloads' : '') })),
+    extra ? h('div', { style: 'margin-top:12px' }, extra) : null,
     h('div', { class: 'grid g2', style: 'margin-top:12px' }, lista.map(v => videoCard(v, meu))));
   det.open = aberta;
   det.addEventListener('toggle', () => { state.vpastas[nome] = det.open; det.querySelector('.pasta-ic').textContent = det.open ? '📂' : '📁'; });
@@ -1018,7 +1041,7 @@ function tabVideos() {
   const nomes = [];
   meus.forEach(v => { const p = String(v.pasta || '').trim(); if (p && p !== PASTA_TUTORIAL && !nomes.includes(p)) nomes.push(p); });
   return h('div', null, add,
-    pastaVideos(PASTA_TUTORIAL, VIDEOS_TUTORIAL, false, true),
+    pastaVideos(PASTA_TUTORIAL, VIDEOS_TUTORIAL, false, true, downloadsTutorial(), DOWNLOADS_TUTORIAL.length),
     nomes.map(p => pastaVideos(p, meus.filter(v => String(v.pasta || '').trim() === p), true, false)),
     soltos.length ? h('div', { class: 'grid g2' }, soltos.map(v => videoCard(v, true)))
       : (nomes.length ? null : empty('Nenhum vídeo seu ainda. Peça «vídeo»; o Claude pergunta o período e o recorte (perdas, ganhos, setup, WIN, WDO) antes de criar.')));

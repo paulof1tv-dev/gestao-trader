@@ -39,6 +39,7 @@ scripts/*
 _tmp/
 video-tutorial/
 *.zip
+!web/downloads/*.zip
 
 # Sistema
 node_modules/
