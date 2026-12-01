@@ -74,7 +74,9 @@
     tabelas = {};
     M.TABELAS.forEach(function (t) { tabelas[t] = new Map(); });
     docs = {};
+    hist = [];
   }
+  var hist = [];
   emptyCache();
 
   /** chave de cache: conteúdo compartilhado por OUTRO usuário ganha prefixo para não colidir com o meu */
@@ -92,7 +94,7 @@
 
   /* ---------------- cópia local (modo local) e snapshot (offline) ---------------- */
   function dump() {
-    var o = { v: 1, tabelas: {}, docs: docs };
+    var o = { v: 1, tabelas: {}, docs: docs, hist: hist };
     M.TABELAS.forEach(function (t) { o.tabelas[t] = Array.from(tabelas[t].values()); });
     return o;
   }
@@ -103,6 +105,7 @@
       ((o.tabelas && o.tabelas[t]) || []).forEach(function (row) { tabelas[t].set(ck(t, row), row); });
     });
     docs = (o.docs && typeof o.docs === 'object') ? o.docs : {};
+    hist = Array.isArray(o.hist) ? o.hist : [];
     return true;
   }
   function persistLocal() {
@@ -231,6 +234,87 @@
     }, function (e) { throw fail(e); });
   }
 
+  /* ---------------- histórico de edições (dados compartilhados) ---------------- */
+  // "hist" (declarado no topo): mais recentes primeiro; na nuvem quem grava é um gatilho do banco
+  var HIST_MAX = 300;
+  function histAdd(e) {
+    hist.unshift(e);
+    if (hist.length > HIST_MAX) hist.length = HIST_MAX;
+  }
+  function valorCurto(v) {
+    var s = JSON.stringify(v);
+    return s !== undefined && s.length > 4000 ? { _grande: true, tamanho: s.length } : v;
+  }
+  function diffCampos(velho, novo) {
+    velho = velho || {}; novo = novo || {};
+    var ks = {}, campos = [], antes = {}, depois = {};
+    Object.keys(velho).concat(Object.keys(novo)).forEach(function (k) { ks[k] = 1; });
+    Object.keys(ks).sort().forEach(function (k) {
+      if (JSON.stringify(velho[k]) === JSON.stringify(novo[k])) return;
+      campos.push(k);
+      if (k in velho) antes[k] = valorCurto(velho[k]);
+      if (k in novo) depois[k] = valorCurto(novo[k]);
+    });
+    return { campos: campos, antes: antes, depois: depois };
+  }
+  /** só no modo local (na nuvem o gatilho do banco faz isto sozinho) */
+  function histLocal(tabela, chave, acao, velho, novo, origem) {
+    var d = diffCampos(velho, novo);
+    if (acao === 'alterou' && !d.campos.length) return;
+    histAdd({
+      id: 'l' + Date.now() + Math.random().toString(36).slice(2, 6), criado_em: nowIso(), tabela: tabela, chave: chave, acao: acao,
+      user_id: 'local', nome: (user && user.nome) || 'Você', origem: origem || 'manual', campos: d.campos,
+      antes: Object.keys(d.antes).length ? d.antes : null, depois: Object.keys(d.depois).length ? d.depois : null
+    });
+  }
+  /**
+   * Histórico de edições. opts: {tabelas:[...], tabela, chave, limite}. Na nuvem consulta o banco (com a cópia local como reserva).
+   */
+  function historico(opts) {
+    opts = opts || {};
+    var lim = opts.limite || 50;
+    var itens = (opts.itens || []).map(function (i) { return typeof i === 'string' ? { tabela: i } : i; });
+    function filtra(e) {
+      if (itens.length && !itens.some(function (i) { return i.tabela === e.tabela && (i.chave == null || i.chave === e.chave); })) return false;
+      if (opts.tabelas && opts.tabelas.indexOf(e.tabela) < 0) return false;
+      if (opts.tabela && e.tabela !== opts.tabela) return false;
+      if (opts.chave && e.chave !== opts.chave) return false;
+      return true;
+    }
+    function local() { return hist.filter(filtra).slice(0, lim); }
+    if (!cloud || !sb || offline || !user) return Promise.resolve(local());
+    var q = sb.from('historico').select('*').order('criado_em', { ascending: false }).limit(lim);
+    var tabs = itens.map(function (i) { return i.tabela; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
+    if (tabs.length) q = q.in('tabela', tabs);
+    if (opts.tabelas) q = q.in('tabela', opts.tabelas);
+    if (opts.tabela) q = q.eq('tabela', opts.tabela);
+    if (opts.chave) q = q.eq('chave', opts.chave);
+    return q.then(function (r) { if (r.error) return local(); return (r.data || []).filter(filtra); }, function () { return local(); });
+  }
+  /** última edição (síncrona, da cópia em memória) entre as tabelas/documentos indicados */
+  function ultimaEdicao(itens) {
+    itens = (itens || []).map(function (i) { return typeof i === 'string' ? { tabela: i } : i; });
+    for (var i = 0; i < hist.length; i++) {
+      for (var j = 0; j < itens.length; j++) {
+        if (itens[j].tabela === hist[i].tabela && (itens[j].chave == null || itens[j].chave === hist[i].chave)) return hist[i];
+      }
+    }
+    return null;
+  }
+
+  /* ---------------- perfil (nome que aparece no histórico) ---------------- */
+  function setNome(nome) {
+    nome = String(nome || '').trim();
+    if (!nome) return Promise.reject(new Error('Escreva um nome.'));
+    if (!cloud) { user.nome = nome; return Promise.resolve(nome); }
+    if (!sb || !user) return Promise.reject(new Error('Entre na sua conta.'));
+    return sb.from('perfis').update({ nome: nome }).eq('id', user.id).then(function (r) {
+      if (r.error) throw fail(r.error);
+      user.nome = nome; saveLastUser();
+      return nome;
+    }, function (e) { throw fail(e); });
+  }
+
   /* ---------------- leitura ---------------- */
   function loadAll() {
     if (!cloud) { restoreLocal(); lastLoad = Date.now(); return Promise.resolve(); }
@@ -238,7 +322,7 @@
     if (offline && !online()) { restoreSnap(); return Promise.resolve(); }
     if (!sb) { restoreSnap(); return Promise.resolve(); }
 
-    var nt = {}, nd = {};
+    var nt = {}, nd = {}, nh = [], nome = null;
     M.TABELAS.forEach(function (t) { nt[t] = new Map(); });
 
     function pagina(t) {
@@ -253,14 +337,25 @@
       }
       return passo();
     }
+    function docsDe(tabela) {
+      return sb.from(tabela).select('*').order('chave').then(function (r) {
+        if (r.error) throw r.error;
+        (r.data || []).forEach(function (row) { nd[row.chave] = row; });
+      });
+    }
     var jobs = M.TABELAS.map(pagina);
-    jobs.push(sb.from('documentos').select('*').order('chave').then(function (r) {
-      if (r.error) throw r.error;
-      (r.data || []).forEach(function (row) { nd[row.chave] = row; });
+    jobs.push(docsDe('documentos'));
+    jobs.push(docsDe('documentos_compartilhados'));
+    jobs.push(sb.from('historico').select('*').order('criado_em', { ascending: false }).limit(HIST_MAX).then(function (r) {
+      if (!r.error) nh = r.data || [];                      // o histórico é um extra: se falhar, o resto carrega igual
+    }));
+    jobs.push(sb.from('perfis').select('nome').eq('id', user.id).then(function (r) {
+      if (!r.error && r.data && r.data[0]) nome = r.data[0].nome;
     }));
 
     return Promise.all(jobs).then(function () {
-      tabelas = nt; docs = nd; offline = false; lastLoad = Date.now();
+      tabelas = nt; docs = nd; hist = nh; offline = false; lastLoad = Date.now();
+      if (nome) { user.nome = nome; saveLastUser(); }
       saveSnap();
     }, function (e) {
       if (isNet(e) && restoreSnap()) { offline = true; lastLoad = Date.now(); return; }
@@ -268,12 +363,23 @@
     });
   }
 
+  /** o dia é a junção da pré-abertura (compartilhada) com o relatório do dia (pessoal) */
+  function diaJunto(chave) {
+    var a = tabelas.dias.get(chave), b = tabelas.dias_pessoal.get(chave);
+    if (!a && !b) return null;
+    var p = b ? M.fromRow('dias_pessoal', b) : null;
+    if (!a) return Object.assign({}, p, { _updP: p._upd });
+    var d = M.fromRow('dias', a);
+    return p ? Object.assign(M.mergeDia(d, p), { _updP: p._upd }) : d;
+  }
   function get(t, chave) {
+    if (t === 'dias') return diaJunto(chave);
     var row = tabelas[t] && tabelas[t].get(chave);
     return row ? M.fromRow(t, row) : null;
   }
   function has(t, chave) { return !!(tabelas[t] && tabelas[t].has(chave)); }
   function list(t) {
+    if (t === 'dias') return M.rawFrom(tabelas, {}).dias;
     return tabelas[t] ? Array.from(tabelas[t].values()).map(function (row) { return M.fromRow(t, row); }) : [];
   }
   function doc(k) { return docs[k] ? Object.assign({}, docs[k].dados || {}) : null; }
@@ -294,9 +400,23 @@
    * Grava (insere ou atualiza) um registro.
    * opts: origem ('manual'|'claude'|'importado'), chave, novo (recusa se já existir),
    *       baseUpd (updated_at que a tela viu; se mudou, lança erro .conflito), force
+   * O "dia" é gravado em duas partes: pré-abertura (compartilhada) e relatório do dia (pessoal).
    */
   function save(t, rec, opts) {
     opts = opts || {};
+    if (t === 'dias') return saveDia(rec, opts);
+    return saveBase(t, rec, opts);
+  }
+  function saveDia(rec, opts) {
+    var chave = opts.chave || M.keyFor('dias', rec);
+    var s = M.splitDia(rec);
+    var temPessoal = Object.keys(s.pess).length > 0 || tabelas.dias_pessoal.has(chave);
+    return saveBase('dias', s.comp, opts).then(function () {
+      if (!temPessoal) return null;
+      return saveBase('dias_pessoal', Object.assign({ data: rec.data }, s.pess), { origem: opts.origem, chave: chave });
+    }).then(function () { return get('dias', chave); });
+  }
+  function saveBase(t, rec, opts) {
     return new Promise(function (resolve, reject) {
       try {
         if (M.TABELAS.indexOf(t) < 0) throw new Error('Tabela inválida: ' + t);
@@ -317,18 +437,20 @@
           row.id = cur ? cur.id : M.uuid();
           row.created_at = cur ? cur.created_at : nowIso();
           row.updated_at = nowIso();
+          if (M.ehCompartilhada(t)) { row.user_id = cur ? cur.user_id : row.user_id; row.atualizado_por = row.user_id; }
           var antes = cur;
           tabelas[t].set(chave, row);
           try { persistLocal(); } catch (e) {
             if (antes) tabelas[t].set(chave, antes); else tabelas[t].delete(chave);
             throw e;
           }
+          if (M.ehCompartilhada(t)) histLocal(t, chave, cur ? 'alterou' : 'criou', cur && cur.dados, row.dados, row.origem);
           emit({ tabela: t, chave: chave, tipo: cur ? 'update' : 'insert', origem: row.origem, remoto: false });
           resolve(M.fromRow(t, row));
           return;
         }
 
-        sb.from(t).upsert(row, { onConflict: 'user_id,chave' }).select().single().then(function (r) {
+        sb.from(t).upsert(row, { onConflict: M.conflito(t) }).select().single().then(function (r) {
           if (r.error) throw fail(r.error);
           tabelas[t].set(chave, r.data);
           saveSnap();
@@ -339,14 +461,18 @@
     });
   }
 
+  /** Exclui. Em tabela compartilhada some para todas as contas (e fica no histórico). */
   function remove(t, chave) {
     return new Promise(function (resolve, reject) {
       try {
         if (M.TABELAS.indexOf(t) < 0) throw new Error('Tabela inválida: ' + t);
         guardaEscrita();
+        var comp = M.ehCompartilhada(t);
         var cur = tabelas[t].get(chave);
+        var pessoal = t === 'dias' ? tabelas.dias_pessoal.get(chave) : null;
         var fim = function () {
           tabelas[t].delete(chave);
+          if (pessoal) tabelas.dias_pessoal.delete(chave);
           saveSnap();
           emit({ tabela: t, chave: chave, tipo: 'delete', remoto: false });
           if (t === 'operacoes') removePrints(chave);
@@ -354,39 +480,53 @@
         };
         if (!cloud) {
           tabelas[t].delete(chave);
-          try { persistLocal(); } catch (e) { if (cur) tabelas[t].set(chave, cur); throw e; }
+          if (pessoal) tabelas.dias_pessoal.delete(chave);
+          try { persistLocal(); } catch (e) {
+            if (cur) tabelas[t].set(chave, cur);
+            if (pessoal) tabelas.dias_pessoal.set(chave, pessoal);
+            throw e;
+          }
+          if (comp && cur) histLocal(t, chave, 'excluiu', cur.dados, null, cur.origem);
           fim();
           return;
         }
-        sb.from(t).delete().eq('user_id', user.id).eq('chave', chave).then(function (r) {
+        var q = sb.from(t).delete().eq('chave', chave);
+        if (!comp) q = q.eq('user_id', user.id);
+        q.then(function (r) {
           if (r.error) throw fail(r.error);
-          fim();
-        }).then(null, function (e) { reject(e instanceof Error && e.cause ? e : fail(e)); });
+          if (!pessoal) return null;
+          return sb.from('dias_pessoal').delete().eq('user_id', user.id).eq('chave', chave).then(function (r2) {
+            if (r2.error) throw fail(r2.error);
+          });
+        }).then(fim).then(null, function (e) { reject(e instanceof Error && e.cause ? e : fail(e)); });
       } catch (e) { reject(e); }
     });
   }
 
-  /** Grava um documento único (config, curso, meta). */
+  /** Grava um documento único. Compartilhados: config, curso, disciplina, backtests…  Pessoais: meta, config_pessoal, disciplina_pessoal. */
   function saveDoc(k, dados, origem) {
     return new Promise(function (resolve, reject) {
       try {
         if (M.DOCS.indexOf(k) < 0) throw new Error('Documento inválido: ' + k);
         guardaEscrita();
+        var comp = M.ehDocCompartilhado(k), tab = M.tabelaDoc(k);
         var row = { chave: k, dados: M.limpa(dados), origem: origem || 'manual', user_id: user ? user.id : 'local' };
         if (!cloud) {
           var antes = docs[k];
           row.updated_at = nowIso();
+          if (comp) row.atualizado_por = row.user_id;
           docs[k] = row;
           try { persistLocal(); } catch (e) { if (antes) docs[k] = antes; else delete docs[k]; throw e; }
-          emit({ tabela: 'documentos', chave: k, tipo: 'update', origem: row.origem, remoto: false });
+          if (comp) histLocal(tab, k, antes ? 'alterou' : 'criou', antes && antes.dados, row.dados, row.origem);
+          emit({ tabela: tab, chave: k, tipo: 'update', origem: row.origem, remoto: false });
           resolve(Object.assign({}, row.dados));
           return;
         }
-        sb.from('documentos').upsert(row, { onConflict: 'user_id,chave' }).select().single().then(function (r) {
+        sb.from(tab).upsert(row, { onConflict: M.conflitoDoc(k) }).select().single().then(function (r) {
           if (r.error) throw fail(r.error);
           docs[k] = r.data;
           saveSnap();
-          emit({ tabela: 'documentos', chave: k, tipo: 'update', origem: r.data.origem, remoto: false });
+          emit({ tabela: tab, chave: k, tipo: 'update', origem: r.data.origem, remoto: false });
           resolve(Object.assign({}, r.data.dados || {}));
         }).then(null, function (e) { reject(e instanceof Error && e.cause ? e : fail(e)); });
       } catch (e) { reject(e); }
@@ -406,12 +546,21 @@
   function onRt(p) {
     if (!user || !p) return;
     var t = p.table, ev = p.eventType;
-    if (t !== 'documentos' && !tabelas[t]) return;
+    var ehDoc = t === 'documentos' || t === 'documentos_compartilhados';
+
+    if (t === 'historico') {                                   // alguém (ou o Claude) editou algo compartilhado
+      if (ev === 'INSERT' && p.new) {
+        histAdd(p.new);
+        emit({ tabela: 'historico', chave: p.new.chave, tipo: 'insert', origem: p.new.origem, remoto: true });
+      }
+      return;
+    }
+    if (!ehDoc && !tabelas[t]) return;
 
     if (ev === 'DELETE') {
       var old = p.old || {};
-      if (t === 'documentos') {
-        if (old.user_id && old.user_id !== user.id) return;
+      if (ehDoc) {
+        if (t === 'documentos' && old.user_id && old.user_id !== user.id) return;
         if (docs[old.chave]) { delete docs[old.chave]; saveSnap(); emit({ tabela: t, chave: old.chave, tipo: 'delete', remoto: true }); }
         return;
       }
@@ -423,8 +572,8 @@
 
     var row = p.new;
     if (!row) return;
-    if (t === 'documentos') {
-      if (row.user_id && row.user_id !== user.id) return;
+    if (ehDoc) {
+      if (t === 'documentos' && row.user_id && row.user_id !== user.id) return;
       var cd = docs[row.chave];
       if (cd && sameTs(cd.updated_at, row.updated_at)) return;       // eco da minha própria gravação
       docs[row.chave] = row;
@@ -576,6 +725,29 @@
     return sb.storage.from(BUCKET).remove([cloudPath(arquivo)]).then(null, function () { /* melhor esforço */ });
   }
 
+  var cmpSigned = {}, cmpObj = {};
+  /** URL de uma imagem dos estudos (pasta compartilhada "compartilhado"). Aceita o caminho do diário ("prints/estudos/...") ou "estudos/...". */
+  function imagemEstudo(p) {
+    if (!p) return Promise.resolve('');
+    if (/^(https?:|data:|blob:)/.test(p)) return Promise.resolve(p);
+    var path = String(p).replace(/^prints\//, '');
+    if (!cloud) {
+      return idbGet('cmp/' + path).then(function (b) {
+        if (!b) return p;
+        if (!cmpObj[path]) cmpObj[path] = URL.createObjectURL(b);
+        return cmpObj[path];
+      }, function () { return p; });
+    }
+    if (!user || !sb) return Promise.resolve(p);
+    var c = cmpSigned[path];
+    if (c && c.exp > Date.now()) return Promise.resolve(c.url);
+    return sb.storage.from('compartilhado').createSignedUrl(path, 3600).then(function (r) {
+      if (r.error || !r.data) return p;
+      cmpSigned[path] = { url: r.data.signedUrl, exp: Date.now() + 55 * 60 * 1000 };
+      return r.data.signedUrl;
+    }, function () { return p; });
+  }
+
   /** Apaga todos os prints de uma operação (chamado ao excluí-la). */
   function removePrints(opChave) {
     var pre = 'st/' + seg(opChave) + '/';
@@ -670,7 +842,7 @@
         return tarefas.reduce(function (pr, x) {
           return pr.then(function () {
             var rows = x.rows.map(function (r) { return Object.assign({ user_id: user.id }, r); });
-            return sb.from(x.t).upsert(rows, { onConflict: 'user_id,chave' }).select();
+            return sb.from(x.t).upsert(rows, { onConflict: M.conflito(x.t) }).select();
           }).then(function (r) {
             if (r.error) throw fail(r.error);
             (r.data || []).forEach(function (row) { tabelas[x.t].set(ck(x.t, row), row); });
@@ -693,7 +865,8 @@
     }
     M.LISTAS.forEach(function (t) { out[t] = list(t).map(function (r) { return limpo(t, r); }); });
     out.conteudo = list('conteudo').filter(function (r) { return r._dono === (user && user.id); }).map(function (r) { return limpo('conteudo', r); });
-    M.DOCS.forEach(function (k) { if (docs[k]) out[k] = Object.assign({}, docs[k].dados || {}); });
+    var R = raw();    // config e disciplina saem já juntas (compartilhado + pessoal); ao importar elas são divididas de novo
+    ['config', 'curso', 'disciplina', 'backtests', 'backtests_candles', 'meta'].forEach(function (k) { if (R[k]) out[k] = R[k]; });
     return JSON.stringify(out, null, 2);
   }
 
@@ -745,6 +918,7 @@
     init: init, signIn: signIn, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, onAuth: onAuth,
     loadAll: loadAll, raw: raw, get: get, has: has, list: list, doc: doc, docRow: docRow,
     save: save, remove: remove, saveDoc: saveDoc,
+    historico: historico, ultimaEdicao: ultimaEdicao, setNome: setNome, imagemEstudo: imagemEstudo,
     onChange: onChange, startRealtime: startRealtime, stopRealtime: stopRealtime,
     uploadPrint: uploadPrint, printUrl: printUrl, deletePrint: deletePrint, removePrints: removePrints,
     importAll: importAll, exportData: exportData, seedSeNovo: seedSeNovo, resetLocal: resetLocal,

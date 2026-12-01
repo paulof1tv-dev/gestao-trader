@@ -156,3 +156,35 @@ textarea.inp{min-height:84px;resize:vertical;line-height:1.45}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media print{.fab,.toasts,.sh-bk,.netbar,.splash{display:none!important}}
+
+/* ---------- topo: quem está logado ---------- */
+.userchip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:var(--chip);color:var(--ink2);font-size:13px;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+nav.tabs button .tsc{margin-left:5px;font-size:10px;opacity:.55}
+
+/* ---------- faixa "compartilhada / só sua" no topo de cada aba ---------- */
+.escopo{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;margin:0 0 12px;border:1px solid var(--grid);border-radius:10px;font-size:13px;background:var(--surface)}
+.escopo.p{border-style:dashed}
+.escopo .ic{flex:none;font-size:15px;line-height:1.35}
+.escopo .tx{flex:1 1 200px;min-width:0;color:var(--ink2)}
+.escopo .tx b{color:var(--ink)}
+.escopo .ult{margin-top:2px;color:var(--muted);font-size:12.5px}
+.escopo .ult b{color:var(--ink2)}
+.escopo .btn{flex:none;align-self:center}
+@media (max-width:560px){.escopo{flex-wrap:wrap}.escopo .btn{margin-left:25px}}
+
+/* ---------- histórico de edições ---------- */
+.hist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hist li{border:1px solid var(--grid);border-radius:10px;padding:10px 12px;background:var(--surface)}
+.hist .l1{display:flex;gap:6px 8px;flex-wrap:wrap;align-items:baseline;font-size:13.5px}
+.hist .quem{font-weight:650}
+.hist .quando{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
+.hist details{margin-top:6px}
+.hist summary{cursor:pointer;font-size:12.5px;color:var(--ink2)}
+.hist .dif{display:grid;gap:8px;margin-top:6px;font-size:12.5px}
+.hist .dif .campo{font-weight:600;color:var(--ink2)}
+.hist .dif .a{color:var(--neg)}
+.hist .dif .d{color:var(--pos)}
+.hist pre{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:150px;overflow:auto}
+.hist-vazio{padding:18px 4px;color:var(--muted);text-align:center}
+
+@media (max-width:560px){header.top .right{gap:6px}header.top .right .btn{padding:5px 10px;font-size:13px}.userchip{max-width:110px;font-size:12.5px}}

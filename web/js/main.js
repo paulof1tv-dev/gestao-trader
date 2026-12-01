@@ -34,6 +34,28 @@
     Array.prototype.forEach.call(document.querySelectorAll(SHELL), function (el) { el.hidden = !show; });
   }
 
+  /* ---------------- quem está logado + botão Sair (no topo) ---------------- */
+  function updateUser() {
+    var chip = document.getElementById('user-chip'), btn = document.getElementById('btn-sair');
+    var nuvem = Store.mode === 'cloud' && !!Store.user && started;
+    if (chip) {
+      chip.hidden = !nuvem;
+      if (nuvem) { chip.textContent = '👤 ' + (Store.user.nome || String(Store.user.email || '').split('@')[0]); chip.title = Store.user.email || ''; }
+    }
+    if (btn) btn.hidden = !nuvem;
+  }
+  function sair() {
+    var F = DT.F;
+    function sai() {
+      Store.signOut().then(null, function (e) { DT.toast((Store.friendly ? Store.friendly(e) : (e && e.message)) || 'Não consegui sair.', 'err'); });
+    }
+    if (F && F.temAlteracoes && F.temAlteracoes()) {
+      F.confirmar({ titulo: 'Sair sem salvar?', msg: 'Há uma ficha com alterações não salvas. Se sair agora, elas serão perdidas.', ok: 'Sair', cancel: 'Voltar', danger: true })
+        .then(function (ok) { if (ok) sai(); });
+    } else sai();
+  }
+  DT.atualizarUsuario = updateUser;
+
   /* ---------------- tela de login ---------------- */
   function closeLogin() {
     if (loginEl && loginEl.parentNode) loginEl.parentNode.removeChild(loginEl);
@@ -196,7 +218,8 @@
 
   var NOMES = {
     operacoes: 'operações', dias: 'pré-abertura', alertas: 'alertas', licoes: 'lições', estudos: 'estudos',
-    videos: 'vídeos', conteudo: 'conteúdo', setups: 'setups', agenda: 'agenda', documentos: 'configurações'
+    videos: 'vídeos', conteudo: 'conteúdo', setups: 'setups', agenda: 'agenda', documentos: 'configurações',
+    documentos_compartilhados: 'documentos compartilhados', dias_pessoal: 'relatório do dia'
   };
   function flushClaude() {
     var tabs = Object.keys(pendingClaude);
@@ -210,7 +233,8 @@
     if (!evt) return;
     if (evt.tabela === '*' || evt.remoto) {
       scheduleRerender();
-      if (evt.remoto && evt.origem === 'claude' && evt.tabela && evt.tabela !== '*') {
+      // o histórico acompanha cada edição; avisar por ele duplicaria o aviso da própria tabela
+      if (evt.remoto && evt.origem === 'claude' && evt.tabela && evt.tabela !== '*' && evt.tabela !== 'historico') {
         pendingClaude[evt.tabela] = (pendingClaude[evt.tabela] || 0) + 1;
         clearTimeout(claudeTimer);
         claudeTimer = setTimeout(flushClaude, 1200);   // junta uma rajada de gravações num único aviso
@@ -234,6 +258,9 @@
       shell(true);
       updateNetbar();
       DT.boot();
+      DT.state.preDate = null; DT.state.openOp = null;     // outra conta pode ter entrado no mesmo navegador
+      DT.rerender();
+      updateUser();
       Store.startRealtime();
     });
   }
@@ -241,11 +268,15 @@
   function goLogin(email) {
     started = false;
     Store.stopRealtime();
+    if (DT.F && DT.F.fecharTodas) DT.F.fecharTodas();     // fichas abertas não ficam para a próxima conta
     updateNetbar('');
+    updateUser();
     showLogin({ email: email });
   }
 
   function init() {
+    var bSair = document.getElementById('btn-sair');
+    if (bSair) bSair.addEventListener('click', sair);
     Store.onChange(onChange);
     Store.onAuth(function (user, why) {
       if (!user) { goLogin(); return; }

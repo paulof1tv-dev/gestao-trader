@@ -52,7 +52,7 @@ Trocar de um modo para o outro não muda nenhuma tela.
 
 ## Decisões do Claude para o Paulo vetar
 
-1. Contas totalmente privadas; só `conteudo` pode ser compartilhado (linha a linha).
+1. **(Atualizado em 30/11/2026)** Parte do diário é **compartilhada** entre as contas (Hoje, Pré-abertura, Estudos, Disciplina, Setups, Curso SMC e Config, com histórico de edições) e parte é **privada** de cada conta (Diário, Estatísticas, Gerenciamento $, Vídeos, Conteúdo e os números de operação). O desenho completo está em `docs/superpowers/specs/2026-11-30-compartilhado-privado-api-design.md` e a migração em `supabase/migrations/0002_compartilhado_historico.sql`.
 2. O amigo usa a mesma metodologia (SMC, setups S1/S2/S3), com configuração de risco própria.
 3. Integrações da v1 = listas e links curados (notícias, cursos, YouTube). Feeds automáticos ficam para depois.
 4. PWA instalável, pensado primeiro para celular, leitura offline.

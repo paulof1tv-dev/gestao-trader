@@ -54,8 +54,12 @@ export function criarFake({ email = 'paulo@teste.com', senha = 'segredo123', uid
           const ignorar = /ignore-duplicates/.test(req.headers.prefer || '');
           const rows = JSON.parse(corpo.toString());
           for (const r of rows) {
-            if (nome === 'documentos' && !['config', 'curso', 'meta'].includes(r.chave)) return enviar(res, 400, { message: 'chave inválida' });
-            if (['agenda', 'dias', 'operacoes', 'alertas', 'licoes'].includes(nome) && !/^\d{4}-\d{2}-\d{2}$/.test(r.data || '')) return enviar(res, 400, { message: 'null value in column "data"' });
+            const DOCS_OK = { documentos: ['meta', 'config_pessoal', 'disciplina_pessoal'], documentos_compartilhados: ['config', 'curso', 'disciplina', 'backtests', 'backtests_candles'] };
+            if (DOCS_OK[nome] && !DOCS_OK[nome].includes(r.chave)) return enviar(res, 400, { message: 'chave inválida para ' + nome });
+            const esperado = DOCS_OK[nome] ? null : { dias: 'chave', setups: 'chave', agenda: 'chave', estudos: 'chave', licoes: 'chave' }[nome] ? 'chave' : 'user_id,chave';
+            if (!DOCS_OK[nome] && (url.searchParams.get('on_conflict') !== esperado)) return enviar(res, 400, { message: `on_conflict errado para ${nome}: ${url.searchParams.get('on_conflict')} (esperado ${esperado})` });
+            if (DOCS_OK[nome] && url.searchParams.get('on_conflict') !== (nome === 'documentos' ? 'user_id,chave' : 'chave')) return enviar(res, 400, { message: 'on_conflict errado para ' + nome });
+            if (['agenda', 'dias', 'dias_pessoal', 'operacoes', 'alertas', 'licoes'].includes(nome) && !/^\d{4}-\d{2}-\d{2}$/.test(r.data || '')) return enviar(res, 400, { message: 'null value in column "data"' });
             const ja = t.get(r.chave);
             if (ja && ignorar) continue;
             const agora = new Date(Date.now() + (seq++)).toISOString();
@@ -70,6 +74,10 @@ export function criarFake({ email = 'paulo@teste.com', senha = 'segredo123', uid
           t.delete(c);
           return enviar(res, 200, [r]);
         }
+      }
+      if ((m = /^\/storage\/v1\/object\/compartilhado\/(.+)$/.exec(p)) && req.method === 'POST') {
+        storage.set('compartilhado/' + decodeURIComponent(m[1]), corpo);          // pasta compartilhada: o caminho vale para todas as contas
+        return enviar(res, 200, { Key: 'compartilhado/' + m[1] });
       }
       if ((m = /^\/storage\/v1\/object\/prints\/(.+)$/.exec(p)) && req.method === 'POST') {
         const caminho = decodeURIComponent(m[1]);

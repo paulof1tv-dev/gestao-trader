@@ -1036,10 +1036,14 @@ function tabConfig() {
     }
   });
 
+  const nomeIn = h('input', { class: 'inp', type: 'text', maxlength: '40', placeholder: 'Como você quer aparecer', value: (S && S.user && S.user.nome) || '' });
   const conta = !real ? null : h('div', null,
     h('dl', { class: 'kv' },
       h('dt', { text: 'Modo' }), h('dd', { text: nuvem ? 'Nuvem (Supabase)' + (S.offline ? ' · sem conexão: mostrando a última cópia' : '') : 'Local: os dados ficam só neste navegador' }),
       nuvem && S.user ? h('dt', { text: 'Conta' }) : null, nuvem && S.user ? h('dd', { text: S.user.email || '—' }) : null),
+    nuvem && S.user && S.setNome ? h('div', { style: 'margin-top:10px' },
+      h('label', { class: 'lbl' }, 'Meu nome (aparece no histórico das abas compartilhadas)', nomeIn),
+      h('div', { class: 'acts', style: 'margin-top:6px' }, h('button', { class: 'btn sm', type: 'button', text: 'Salvar nome', onclick: () => S.setNome(nomeIn.value).then(() => { toast('Nome salvo ✓'); rerender(); if (window.DT && window.DT.atualizarUsuario) window.DT.atualizarUsuario(); }).catch(falha) }))) : null,
     nuvem ? h('div', { class: 'acts', style: 'margin-top:10px' }, pw, h('button', { class: 'btn', type: 'button', onclick: trocarSenha, text: 'Trocar senha' }), h('button', { class: 'btn', type: 'button', onclick: () => S.signOut().catch(falha), text: 'Sair' }))
       : h('p', { class: 'note', text: 'Para ter contas, banco online e acesso pelo celular, preencha web/js/config.js com os dados do seu projeto Supabase (passo a passo em docs/COMO_PUBLICAR.md).' }));
 
@@ -1054,7 +1058,7 @@ function tabConfig() {
   return h('div', { class: 'grid g2' },
     h('section', { class: 'card' },
       h('div', { class: 'hd' }, h('h2', { text: 'Parâmetros em uso' }), editParams ? h('div', { class: 'acts' }, editParams) : null),
-      h('p', { class: 'note', text: state.exemplo ? 'Valores fictícios do modo exemplo (somente leitura).' : editParams ? 'Mudanças aqui valem para os cálculos de todo o diário (risco, metas, custos, feriados).' : 'Somente leitura.' }),
+      h('p', { class: 'note', text: state.exemplo ? 'Valores fictícios do modo exemplo (somente leitura).' : editParams ? 'Contratos, feriados e checklist são do grupo (o outro usuário também edita). Capital, risco, limites, meta e custos são só seus.' : 'Somente leitura.' }),
       simpleTable(['Parâmetro', 'Valor'], rows)),
     h('section', { class: 'card' },
       h('h2', { text: 'Conta e dados' }),
@@ -1072,7 +1076,51 @@ function tabConfig() {
 }
 
 /* ============ cabeçalho, filtros e rota ============ */
-const TABS = [['hoje', 'Hoje'], ['pre', 'Pré-abertura'], ['diario', 'Diário'], ['setups', 'Setups'], ['stats', 'Estatísticas'], ['ger', 'Gerenciamento $'], ['estudos', 'Curso SMC'], ['videos', 'Vídeos'], ['conteudo', 'Conteúdo'], ['config', 'Config']];
+const TABS = [['hoje', 'Hoje', 'c'], ['pre', 'Pré-abertura', 'c'], ['diario', 'Diário', 'p'], ['bt', 'Estudos', 'c'], ['disc', 'Disciplina', 'c'], ['setups', 'Setups', 'c'], ['stats', 'Estatísticas', 'p'], ['ger', 'Gerenciamento $', 'p'], ['estudos', 'Curso SMC', 'c'], ['videos', 'Vídeos', 'p'], ['conteudo', 'Conteúdo', 'p'], ['config', 'Config', 'c']];
+/* o que cada aba compartilhada mostra de histórico de edições (tabela e, nos documentos, a chave) */
+const DOCC = 'documentos_compartilhados';
+const HIST_ABA = {
+  hoje: [{ tabela: 'dias' }, { tabela: 'agenda' }, { tabela: DOCC, chave: 'config' }],
+  pre: [{ tabela: 'dias' }],
+  bt: [{ tabela: DOCC, chave: 'backtests' }, { tabela: DOCC, chave: 'backtests_candles' }],
+  disc: [{ tabela: DOCC, chave: 'disciplina' }],
+  setups: [{ tabela: 'setups' }],
+  estudos: [{ tabela: DOCC, chave: 'curso' }, { tabela: 'estudos' }, { tabela: 'licoes' }],
+  config: [{ tabela: DOCC, chave: 'config' }]
+};
+const NOTA_ESCOPO = {
+  hoje: 'Viés, zonas, agenda e checklist são do grupo. Risco do dia, resultado e operações de hoje são só seus.',
+  pre: 'A pré-abertura é do grupo. O seu relatório do dia (lição, seguiu as regras…) é só seu.',
+  bt: 'Os estudos (backtests) são do grupo.',
+  disc: 'O protocolo é do grupo. O degrau, o aceite, o espelho e o placar são só seus.',
+  setups: 'As definições dos setups são do grupo. As métricas de cada setup usam só as suas operações.',
+  estudos: 'Curso, semanas de estudo e lições são do grupo.',
+  config: 'Contratos, feriados, checklist e critérios são do grupo. Capital, risco, limites e meta são só seus.',
+  diario: 'Suas operações, alertas e relatórios.', stats: 'Calculadas só com as suas operações.', ger: 'Calculado só com as suas operações.',
+  videos: 'Seus vídeos.', conteudo: 'Suas notícias, cursos e links. Só aparecem para o outro se você marcar «compartilhar» em cada item.'
+};
+/** "hoje 08:41", "ontem 18:20", "03/11 09:10" */
+function quando(ts) {
+  const d = new Date(ts); if (isNaN(d.getTime())) return '';
+  const agora = new Date(), p2 = n => (n < 10 ? '0' : '') + n, hm = p2(d.getHours()) + ':' + p2(d.getMinutes());
+  if (d.toDateString() === agora.toDateString()) return 'hoje ' + hm;
+  if (d.toDateString() === new Date(agora.getTime() - 864e5).toDateString()) return 'ontem ' + hm;
+  return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + (d.getFullYear() !== agora.getFullYear() ? '/' + d.getFullYear() : '') + ' ' + hm;
+}
+/** faixa no topo de cada aba: 👥 compartilhada (com a última edição e o histórico) ou 🔒 só sua */
+function escopoBar() {
+  if (state.exemplo || !window.DTStore || DTStore.mode !== 'cloud') return null;
+  const t = TABS.find(x => x[0] === state.tab);
+  if (!t) return null;
+  const nota = NOTA_ESCOPO[state.tab] || '';
+  if (t[2] === 'p') return h('div', { class: 'escopo p' }, h('span', { class: 'ic', 'aria-hidden': 'true', text: '🔒' }), h('div', { class: 'tx' }, h('b', { text: 'Só sua. ' }), nota));
+  const itens = HIST_ABA[state.tab] || [], u = itens.length ? DTStore.ultimaEdicao(itens) : null, fm = window.DT && window.DT.F;
+  const ult = u
+    ? h('div', { class: 'ult' }, 'Última edição: ', h('b', { text: u.nome || 'alguém' }), ' ', fm && fm.resumoEdicao ? fm.resumoEdicao(u) : u.acao, ' · ', quando(u.criado_em), u.origem === 'claude' ? ' · ✦ Claude' : '')
+    : h('div', { class: 'ult', text: 'Ainda sem edições registradas.' });
+  const btn = itens.length && fm && fm.historico ? h('button', { class: 'btn sm', type: 'button', text: 'Histórico', onclick: () => fm.historico({ titulo: 'Histórico · ' + t[1], itens: itens }) }) : null;
+  return h('div', { class: 'escopo c' }, h('span', { class: 'ic', 'aria-hidden': 'true', text: '👥' }), h('div', { class: 'tx' }, h('div', null, h('b', { text: 'Compartilhada. ' }), nota), ult), btn);
+}
 const FILTER_TABS = { diario: 3, setups: 1, stats: 3, ger: 1 };
 /* botão flutuante "＋" por aba: [rótulo, ação] */
 const FAB_ACT = {
@@ -1105,8 +1153,9 @@ function render() {
   const banner = h('div');
   if (state.exemplo) banner.append(h('div', { class: 'banner' }, h('b', { text: 'MODO EXEMPLO' }), 'Dados fictícios só para mostrar como o diário fica preenchido. Nada aqui é resultado real.', h('button', { class: 'btn sm', type: 'button', onclick: () => setExemplo(false), text: 'Voltar aos meus dados' })));
   const f = filtersBar();
-  const fn = { hoje: tabHoje, pre: tabPre, diario: tabDiario, setups: tabSetups, stats: tabStats, ger: tabGer, estudos: tabEstudos, videos: tabVideos, conteudo: tabConteudo, config: tabConfig }[state.tab] || tabHoje;
-  [banner, f, fn()].filter(Boolean).forEach(x => view.append(x));
+  const ext = nome => () => (window.DTEstudos && window.DTEstudos[nome]) ? window.DTEstudos[nome]() : empty('Esta aba ainda está carregando. Atualize a página.');
+  const fn = { hoje: tabHoje, pre: tabPre, diario: tabDiario, bt: ext('tabBT'), disc: ext('tabDisciplina'), setups: tabSetups, stats: tabStats, ger: tabGer, estudos: tabEstudos, videos: tabVideos, conteudo: tabConteudo, config: tabConfig }[state.tab] || tabHoje;
+  [banner, f, escopoBar(), fn()].filter(Boolean).forEach(x => view.append(x));
   document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)));
   $('#sub').textContent = (D.meta.conta || (state.exemplo ? 'Conta demo · Profit Pro' : 'Diário de Trading')) + ' · WIN e WDO' + (D.meta.atualizado_em ? ' · atualizado ' + D.meta.atualizado_em : '');
   $('#btn-ex').textContent = state.exemplo ? 'Sair do exemplo' : 'Ver exemplo';
@@ -1139,7 +1188,7 @@ function boot() {
   if (booted) return; booted = true;
   tipEl = h('div', { id: 'tip', role: 'tooltip' }); document.body.append(tipEl);
   const nav = $('nav.tabs .wrap');
-  TABS.forEach(t => nav.append(h('button', { type: 'button', role: 'tab', 'data-tab': t[0], onclick: () => { location.hash = t[0]; }, text: t[1] })));
+  TABS.forEach(t => nav.append(h('button', { type: 'button', role: 'tab', 'data-tab': t[0], title: t[2] === 'c' ? 'Compartilhada com o outro usuário' : 'Só sua', onclick: () => { location.hash = t[0]; } }, t[1], h('span', { class: 'tsc ' + t[2], 'aria-hidden': 'true', text: t[2] === 'c' ? '👥' : '🔒' }))));
   $('#btn-ex').addEventListener('click', () => setExemplo(!state.exemplo));
   $('#btn-theme').addEventListener('click', () => { state.theme = state.theme === 'auto' ? 'light' : state.theme === 'light' ? 'dark' : 'auto'; lsSet('dt-theme', state.theme); applyTheme(); });
   document.body.append(h('button', { id: 'fab', class: 'fab', type: 'button', hidden: true }));
@@ -1158,7 +1207,7 @@ function rerender() {
 
 /* API usada por forms.js e main.js */
 window.DT = {
-  h, $, sv, brl, nf, pct, sgn, dmy, dmyFull, dow, iso, ac, sum, lsGet, lsSet, md, empty, status, simpleTable, lightbox,
+  h, $, sv, brl, nf, pct, sgn, dmy, dmyFull, dow, iso, ac, sum, lsGet, lsSet, md, empty, status, simpleTable, lightbox, tile, quando,
   showTip, hideTip, tipAtEl, GLOSSARIO, TABS, DEFAULTS, prepare,
   state, boot, render, rerender, refresh, setExemplo, download, toast, safeUrl, extLink,
   get D() { return D; }, get RAW() { return RAW; }

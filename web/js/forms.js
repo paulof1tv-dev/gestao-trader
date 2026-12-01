@@ -334,6 +334,7 @@
       return S.chave ? Store.get(S.tabela, S.chave) : null;
     }
     function carregar(rec, meta) {
+      S.pessoalUpd = rec && rec._updP;
       S.orig = strip(rec);
       S.draft = clone(S.orig);
       S.meta = meta || {};
@@ -358,7 +359,8 @@
 
     var layer = {
       el: bk, esc: pedirFechar, save: null, paste: null,
-      dirty: function () { return S.editing && S.dirty; }
+      dirty: function () { return S.editing && S.dirty; },
+      forceClose: function () { fechar(); }
     };
 
     /* ----- dirty ----- */
@@ -779,11 +781,19 @@
       b.addEventListener('click', fn);
       return b;
     }
+    /** o item do histórico desta ficha (só registros/documentos compartilhados têm) */
+    function itemHist() {
+      if (S.novo || !S.chave) return null;
+      if (S.kind === 'doc') return M.ehDocCompartilhado(S.tabela) ? { tabela: 'documentos_compartilhados', chave: S.tabela } : null;
+      return M.ehCompartilhada(S.tabela) ? { tabela: S.tabela, chave: S.chave } : null;
+    }
     function paintFooter() {
       var ft = S.els.ft;
       ft.textContent = '';
       var podeDel = cfg.podeExcluir !== false && !S.novo && S.kind === 'registro';
       if (podeDel) ft.appendChild(btn('Excluir', 'btn danger', excluir));
+      var ih = itemHist();
+      if (ih) ft.appendChild(btn('Histórico', 'btn', function () { historico({ titulo: 'Histórico · ' + (S.els.title.textContent || ''), itens: [ih] }); }));
       ft.appendChild(h('span', { class: 'sp' }));
       if (S.editing) {
         var sv = btn(S.saving ? 'Salvando…' : 'Salvar', 'btn save', function () { salvar(); });
@@ -807,13 +817,23 @@
       else if (org === 'manual') tg.appendChild(h('span', { class: 'tag manual', text: '✎ Manual' }));
       else if (org === 'importado') tg.appendChild(h('span', { class: 'tag importado', text: 'Importado' }));
       (cfg.tags ? cfg.tags(S) : []).forEach(function (t) { if (t) tg.appendChild(t); });
+      if (Store.mode === 'cloud' && cfg.escopo) {
+        var ESC = { c: ['👥 Compartilhado', 'Compartilhado: você e o outro usuário veem e editam o mesmo registro'], p: ['🔒 Só seu', 'Só seu: o outro usuário não vê'], m: ['👥+🔒 Parte compartilhada', 'Uma parte é compartilhada e outra é só sua (cada campo avisa qual)'] }[cfg.escopo];
+        if (ESC) tg.appendChild(h('span', { class: 'tag', title: ESC[1], text: ESC[0] }));
+      }
       S.els.dirtyTag = h('span', { class: 'tag dirty', text: '● alterado', hidden: true });
       tg.appendChild(S.els.dirtyTag);
-      S.els.sub.textContent = S.novo ? 'Registro novo, ainda não salvo.' : (stamp(S.meta.upd) ? 'Última alteração: ' + stamp(S.meta.upd) : '');
+      var ihs = itemHist(), ue = ihs ? Store.ultimaEdicao([ihs]) : null;
+      S.els.sub.textContent = S.novo ? 'Registro novo, ainda não salvo.'
+        : ue ? 'Última alteração: ' + (ue.nome || 'alguém') + ' · ' + stamp(ue.criado_em) + (ue.origem === 'claude' ? ' · ✦ Claude' : '')
+        : (stamp(S.meta.upd) ? 'Última alteração: ' + stamp(S.meta.upd) : '');
       var grid = S.els.grid;
       grid.textContent = '';
       campos.forEach(function (f) {
-        if (f.sec) grid.appendChild(h('div', { class: 'fsec', text: f.sec }));
+        if (f.sec) {
+          grid.appendChild(h('div', { class: 'fsec', text: f.sec }));
+          if (f.nota && Store.mode === 'cloud') grid.appendChild(h('div', { class: 'fld w3' }, h('div', { class: 'fnote', text: f.nota })));
+        }
         else if (f.custom) { var c = f.custom(S); S.customs.push(c); grid.appendChild(c.el); }
         else grid.appendChild(fieldEl(f));
       });
@@ -924,7 +944,12 @@
       paintFooter();
       try {
         var saved;
-        if (S.kind === 'doc') {
+        if (S.kind === 'doc' && cfg.gravar) {
+          await cfg.gravar(rec, S, !!force);
+          S.chave = S.tabela;
+          DT.rerender();
+          saved = recAtual();
+        } else if (S.kind === 'doc') {
           var dados = cfg.paraGravar ? cfg.paraGravar(rec, S) : rec;
           var cur = Store.docRow(S.tabela);
           if (!force && S.meta.upd != null && cur && !sameTs(cur.updated_at, S.meta.upd)) {
@@ -987,14 +1012,15 @@
     function onRemoto(ev) {
       if (S.closed || !ev || !ev.remoto) return;
       var meu = ev.tabela === '*' ||
-        (S.kind === 'doc' ? (ev.tabela === 'documentos' && ev.chave === S.tabela)
-          : (ev.tabela === S.tabela && S.chave && ev.chave === S.chave));
+        (S.kind === 'doc' ? ((ev.tabela === 'documentos' || ev.tabela === 'documentos_compartilhados') && ev.chave === S.tabela)
+          : ((ev.tabela === S.tabela || (S.tabela === 'dias' && ev.tabela === 'dias_pessoal')) && S.chave && ev.chave === S.chave));
       if (!meu) return;
       if (ev.tipo === 'delete') { S.aviso = { tipo: 'gone' }; paintAviso(); paintFooter(); return; }
       var rec = recAtual();
       if (!rec) return;
       var m = metaAtual(rec);
-      if (S.meta.upd != null && m.upd != null && sameTs(m.upd, S.meta.upd)) return;
+      if (S.meta.upd != null && m.upd != null && sameTs(m.upd, S.meta.upd) && !(ev.tabela === 'dias_pessoal' && rec._updP !== S.pessoalUpd)) return;
+      S.pessoalUpd = rec._updP;
       if (!S.editing) {
         carregar(rec, m);
         S.aviso = { tipo: 'novo', quem: m.origem };
@@ -1022,6 +1048,103 @@
 
     return S;
   }
+
+  /* ============================================================
+     HISTÓRICO DE EDIÇÕES (dados compartilhados)
+     ============================================================ */
+  var ROT_CAMPO = {
+    vies: 'viés', confianca: 'confiança', invalidacao: 'invalidação', resumo_pre: 'resumo da pré-abertura', pre_texto: 'texto da pré-abertura',
+    plano: 'plano', zonas: 'zonas', order_blocks: 'order blocks', eventos: 'eventos', resultado_vies: 'resultado do viés', relatorio: 'relatório',
+    nome: 'nome', status: 'situação', resumo: 'resumo', tema: 'tema', periodo: 'período', apostila: 'apostila', conceitos: 'conceitos',
+    regra_apostila: 'regra da apostila', exercicio: 'exercício', checkpoint: 'checkpoint', videos: 'vídeos', nota: 'nota', texto: 'texto',
+    evidencia_n: 'evidências', evento: 'evento', peso: 'peso', hora_brt: 'hora', feriados: 'feriados', checklist: 'checklist', ativos: 'ativos',
+    criterios_real: 'critérios', descricao: 'descrição', material: 'material', metodo: 'método', regras: 'regras', avisos: 'avisos',
+    sessoes: 'sessões', criterios: 'critérios', mentor: 'mentor', placar_geral: 'placar geral', versao: 'versão', contrato: 'contrato',
+    prevoo: 'pré-voo', degraus: 'degraus', desce: 'como desce', veredito: 'veredito', elite: 'padrões de elite', sobre: 'sobre', atualizado: 'atualizado em',
+    arquivo: 'arquivo', titulo: 'título', url: 'link', data: 'data', series: 'séries', atualizado_em: 'atualizado em', ponto: 'valor do ponto'
+  };
+  var ROT_DOC = { config: 'as configurações', curso: 'o curso', disciplina: 'o protocolo de disciplina', backtests: 'os estudos (backtests)', backtests_candles: 'os candles dos estudos' };
+  function rotuloCampo(k) { return ROT_CAMPO[k] || String(k).replace(/_/g, ' '); }
+  function alvoHist(e) {
+    switch (e.tabela) {
+      case 'dias': return 'a pré-abertura de ' + (/^\d{4}-\d{2}-\d{2}$/.test(e.chave) ? DT.dmyFull(e.chave) : e.chave);
+      case 'agenda': return 'a agenda';
+      case 'setups': return 'o setup ' + e.chave;
+      case 'estudos': return 'a semana ' + String(e.chave).replace(/^s/, '');
+      case 'licoes': return 'uma lição';
+      case 'documentos_compartilhados': return ROT_DOC[e.chave] || ('o documento ' + e.chave);
+      default: return e.tabela;
+    }
+  }
+  /** "alterou a pré-abertura de 05/11/2026 (plano, zonas)" */
+  function resumoEdicao(e) {
+    var verbo = e.acao === 'criou' ? 'criou' : e.acao === 'excluiu' ? 'excluiu' : 'alterou';
+    var cs = (e.campos || []).slice(0, 4).map(rotuloCampo).join(', ');
+    return verbo + ' ' + alvoHist(e) + (e.acao === 'alterou' && cs ? ' (' + cs + ((e.campos || []).length > 4 ? '…' : '') + ')' : '');
+  }
+  function valorHist(v) {
+    if (v === undefined || v === null) return '—';
+    if (v && typeof v === 'object' && v._grande) return '(conteúdo grande, ' + v.tamanho + ' caracteres: abra o item para ver)';
+    var t = typeof v === 'string' ? v : JSON.stringify(v, null, 1);
+    return t.length > 700 ? t.slice(0, 700) + '…' : t;
+  }
+
+  /** Janela com a lista de edições. opts: {titulo, itens:[{tabela, chave?}]}. Atualiza ao vivo quando alguém edita. */
+  function historico(opts) {
+    ensureGlobal();
+    opts = opts || {};
+    var n = ++uid, fim = false, unsub = null;
+    var lista = h('div', {}, h('div', { class: 'hist-vazio', text: 'Carregando…' }));
+    var xb = h('button', { class: 'sh-x', type: 'button', 'aria-label': 'Fechar', text: '×' });
+    var fb = h('button', { class: 'btn', type: 'button', text: 'Fechar' });
+    var bk = h('div', { class: 'sh-bk' });
+    var sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'hi-' + n, tabindex: '-1' },
+      h('div', { class: 'sh-hd' }, h('h2', { id: 'hi-' + n, text: opts.titulo || 'Histórico' }), xb),
+      h('div', { class: 'sh-body' }, h('p', { class: 'fnote', text: 'Quem mexeu, o que mudou e quando. Só o sistema escreve aqui: ninguém consegue editar nem apagar o histórico.' }), lista),
+      h('div', { class: 'sh-ft' }, h('span', { class: 'sp' }), fb));
+    bk.appendChild(sheet);
+    var layer = { el: bk, esc: fechar, forceClose: fechar };
+    function fechar() { if (fim) return; fim = true; if (unsub) unsub(); bk.remove(); popLayer(layer); }
+    function desenha(itens) {
+      lista.textContent = '';
+      if (!itens.length) { lista.appendChild(h('div', { class: 'hist-vazio', text: 'Nenhuma edição registrada ainda.' })); return; }
+      var ul = h('ul', { class: 'hist' });
+      itens.forEach(function (e) {
+        var l1 = h('div', { class: 'l1' }, h('span', { class: 'quem', text: e.nome || 'alguém' }), h('span', { text: resumoEdicao(e) }));
+        if (e.origem === 'claude') l1.appendChild(h('span', { class: 'tag claude', text: '✦ Claude' }));
+        l1.appendChild(h('span', { class: 'quando', title: stamp(e.criado_em), text: DT.quando(e.criado_em) }));
+        var li = h('li', {}, l1), cs = e.campos || [];
+        if (cs.length) {
+          var dif = h('div', { class: 'dif' });
+          cs.forEach(function (k) {
+            var a = e.antes && (k in e.antes) ? e.antes[k] : undefined, d = e.depois && (k in e.depois) ? e.depois[k] : undefined;
+            var bloco = h('div', {}, h('div', { class: 'campo', text: rotuloCampo(k) }));
+            if (e.acao !== 'criou') bloco.appendChild(h('div', { class: 'a' }, h('span', { text: 'antes:' }), h('pre', { text: valorHist(a) })));
+            if (e.acao !== 'excluiu') bloco.appendChild(h('div', { class: 'd' }, h('span', { text: 'depois:' }), h('pre', { text: valorHist(d) })));
+            dif.appendChild(bloco);
+          });
+          li.appendChild(h('details', {}, h('summary', { text: 'Ver o que mudou (' + cs.length + ' campo' + (cs.length > 1 ? 's' : '') + ')' }), dif));
+        }
+        ul.appendChild(li);
+      });
+      lista.appendChild(ul);
+    }
+    function carrega() { Store.historico({ itens: opts.itens, limite: 100 }).then(function (r) { if (!fim) desenha(r); }, function () { if (!fim) desenha([]); }); }
+    xb.addEventListener('click', fechar); fb.addEventListener('click', fechar);
+    bk.addEventListener('mousedown', function (e) { if (e.target === bk) fechar(); });
+    document.body.appendChild(bk);
+    pushLayer(layer);
+    unsub = Store.onChange(function (ev) { if (ev && (ev.tabela === 'historico' || ev.tabela === '*')) carrega(); });    // edição nova chega ao vivo
+    carrega();
+    setTimeout(function () { try { fb.focus(); } catch (e) { /* ok */ } }, 0);
+  }
+
+  function fecharTodas() {
+    layers.slice().forEach(function (l) {
+      if (l.forceClose) l.forceClose(); else { try { l.el.remove(); } catch (e) { /* ok */ } popLayer(l); }
+    });
+  }
+  function temAlteracoes() { return layers.some(function (l) { return l.dirty && l.dirty(); }); }
 
   /* ============================================================
      DEFINIÇÕES DE CADA FICHA
@@ -1105,6 +1228,7 @@
         if (d.direcao) t.push(h('span', { class: 'tag ' + (d.direcao === 'COMPRA' ? 'compra' : 'venda'), text: d.direcao }));
         return t;
       },
+      escopo: 'p',
       msgExcluir: 'A operação e os prints dela serão apagados do diário.',
       garantirChave: function (S) {
         if (S.draft.id) return S.draft.id;
@@ -1166,13 +1290,14 @@
         var v = S.draft.vies;
         return v ? [h('span', { class: 'tag ' + (v === 'COMPRA' ? 'compra' : v === 'VENDA' ? 'venda' : ''), text: v })] : [];
       },
-      msgExcluir: 'A pré-abertura e o relatório deste dia serão apagados. As operações do dia continuam no diário.',
+      escopo: 'm',
+      msgExcluir: 'A pré-abertura deste dia será apagada para as duas contas (fica no histórico) e o seu relatório do dia também. As operações continuam no diário.',
       validar: function (d, S) {
         if (S.novo && Store.has('dias', d.data)) return 'Já existe um dia em ' + DT.dmyFull(d.data) + '. Abra o dia existente para editar.';
         return null;
       },
       campos: [
-        { sec: 'Pré-abertura' },
+        { sec: 'Pré-abertura · compartilhada', nota: 'Esta parte aparece para você e para o outro usuário, e as duas contas podem editar. Cada mudança entra no histórico.' },
         { k: 'data', label: 'Data', type: 'date', req: true, ro: true },
         { k: 'vies', label: 'Viés do dia', type: 'seg', opts: [['COMPRA', 'Compra'], ['VENDA', 'Venda'], ['INDECISAO', 'Indecisão']], tip: 'vies' },
         { k: 'confianca', label: 'Confiança', type: 'sel', opts: ['baixa', 'média-baixa', 'média', 'média-alta', 'alta'] },
@@ -1203,9 +1328,10 @@
             { k: 'evento', label: 'Evento', type: 'text', w: 3 },
             { k: 'peso', label: 'Peso', type: 'sel', opts: ['Alto', 'Médio', 'Baixo'] }
           ] },
-        { sec: 'Relatório do dia' },
+        { sec: 'Relatório e resultado do viés · compartilhados' },
         { k: 'relatorio', label: 'Relatório', type: 'area', rows: 6, w: 3 },
         { k: 'resultado_vies', label: 'Resultado do viés', type: 'area', w: 3 },
+        { sec: 'Meu dia · só seu', nota: 'Esta parte é só sua: o outro usuário não vê o seu relatório do dia, a sua lição nem se você seguiu as regras.' },
         { k: 'seguiu_regras', label: 'Seguiu as regras no dia?', type: 'bool', tip: 'seguiu' },
         { k: 'violou_stop_diario', label: 'Violou o stop diário?', type: 'bool' },
         { k: 'sem_operacao_motivo', label: 'Por que não operou?', type: 'text', w: 2 },
@@ -1222,6 +1348,7 @@
       kind: 'registro', tabela: 'alertas', rec: rec, novo: !rec, chave: rec && rec.id,
       base: { data: (ref && ref.data) || hoje(), ativo: 'WIN', executado: false },
       titulo: function (S) { return S.novo ? 'Novo alerta' : 'Alerta ' + DT.dmyFull(S.draft.data) + (S.draft.hora_brt ? ' · ' + S.draft.hora_brt : ''); },
+      escopo: 'p',
       msgExcluir: 'O alerta será apagado.',
       msgDuplicado: 'Já existe um alerta com a mesma data, hora, setup e ativo.',
       campos: [
@@ -1244,7 +1371,8 @@
       kind: 'registro', tabela: 'licoes', rec: rec, novo: !rec, chave: rec && rec.id,
       base: { data: hoje(), status: 'hipótese', evidencia_n: 1 },
       titulo: function (S) { return S.novo ? 'Nova lição' : 'Lição de ' + DT.dmyFull(S.draft.data); },
-      msgExcluir: 'A lição será apagada.',
+      escopo: 'c',
+      msgExcluir: 'A lição será apagada para as duas contas (fica no histórico).',
       msgDuplicado: 'Já existe uma lição com essa data e esse texto.',
       campos: [
         { k: 'data', label: 'Data', type: 'date', req: true },
@@ -1264,7 +1392,8 @@
       kind: 'registro', tabela: 'estudos', rec: rec, novo: !rec, chave: rec && rec.id,
       base: { semana: prox, status: 'pendente' },
       titulo: function (S) { return S.novo ? 'Nova semana de estudo' : 'Semana ' + S.draft.semana + (S.draft.tema ? ' · ' + S.draft.tema : ''); },
-      msgExcluir: 'A semana de estudo será apagada.',
+      escopo: 'c',
+      msgExcluir: 'A semana de estudo será apagada para as duas contas (fica no histórico).',
       validar: function (d, S) {
         if (S.novo && Store.has('estudos', 's' + d.semana)) return 'Já existe a semana ' + d.semana + '.';
         return null;
@@ -1301,7 +1430,8 @@
       kind: 'registro', tabela: 'setups', rec: rec, novo: !rec, chave: rec && rec.id,
       base: { status: 'em_teste' },
       titulo: function (S) { return S.novo ? 'Novo setup' : 'Setup ' + S.draft.id + (S.draft.nome ? ' · ' + S.draft.nome : ''); },
-      msgExcluir: 'O setup será apagado do cadastro. Operações antigas continuam guardando o nome dele.',
+      escopo: 'c',
+      msgExcluir: 'O setup será apagado do cadastro das duas contas (fica no histórico). Operações antigas continuam guardando o nome dele.',
       validar: function (d, S) {
         if (S.novo && Store.has('setups', String(d.id).trim())) return 'Já existe um setup com esse código.';
         return null;
@@ -1323,6 +1453,7 @@
       kind: 'registro', tabela: 'videos', rec: rec, novo: !rec, chave: rec && rec.id,
       base: { data: hoje() },
       titulo: function (S) { return S.novo ? 'Novo vídeo' : (S.draft.titulo || 'Vídeo'); },
+      escopo: 'p',
       msgExcluir: 'O vídeo será removido da lista.',
       msgDuplicado: 'Já existe um vídeo com esse título.',
       campos: [
@@ -1344,6 +1475,7 @@
       kind: 'registro', tabela: 'conteudo', rec: rec, novo: !rec, chave: rec && rec.id,
       base: { tipo: 'link', data: hoje(), compartilhado: false, tags: [] },
       titulo: function (S) { return S.novo ? 'Novo conteúdo' : (S.draft.titulo || 'Conteúdo'); },
+      escopo: 'p',
       msgExcluir: 'O item será removido da sua lista (e da lista de quem você compartilhou).',
       msgDuplicado: 'Já existe um item com esse título.',
       campos: [
@@ -1362,7 +1494,7 @@
   /* ----- curso (documento único) ----- */
   function curso() {
     return ficha({
-      kind: 'doc', tabela: 'curso', chave: 'curso', podeExcluir: false,
+      kind: 'doc', tabela: 'curso', chave: 'curso', podeExcluir: false, escopo: 'c',
       carregar: function () { return Store.doc('curso') || clone(DT.D && DT.D.curso) || {}; },
       rec: Store.doc('curso') || clone(DT.D && DT.D.curso) || {},
       titulo: function () { return 'Curso e método'; },
@@ -1387,7 +1519,7 @@
   /* ----- parâmetros (documento "config") ----- */
   function config() {
     var campos = [
-      { sec: 'Capital e risco' },
+      { sec: 'Capital e risco · só seu', nota: 'Só você vê e edita estes valores: eles não aparecem para o outro usuário.' },
       { k: 'capital_inicial', label: 'Capital inicial (R$)', type: 'num', tip: 'capital' },
       { k: 'risco_por_op_pct', label: 'Risco por operação (%)', type: 'num', tip: 'risco_op' },
       { k: 'stop_diario_pct', label: 'Limite de perda do dia (%)', type: 'num', tip: 'stop_dia' },
@@ -1396,12 +1528,12 @@
       { k: 'teto_diario_pct', label: 'Teto diário (%)', type: 'num', nota: 'Vazio = sem teto.' },
       { k: 'max_ops_dia', label: 'Máximo de operações por dia', type: 'int' },
       { k: 'ops_extras_apos_meta', label: 'Operações extras após a meta?', type: 'bool', noEmpty: true, tip: 'extras' },
-      { sec: 'Projeções e impostos' },
+      { sec: 'Projeções e impostos · só seu' },
       { k: 'reinvestir_meses', label: 'Meses de reinvestimento', type: 'int', tip: 'reinvestir' },
       { k: 'dias_uteis_mes', label: 'Dias úteis por mês', type: 'int' },
       { k: 'ir_pct', label: 'Imposto de renda (%)', type: 'num', tip: 'ir' },
       { k: 'irrf_pct', label: 'IRRF "dedo-duro" (%)', type: 'num', tip: 'irrf' },
-      { sec: 'Mini índice (WIN)' },
+      { sec: 'Mini índice (WIN)', nota: 'O contrato vigente e o valor do ponto valem para as duas contas. O custo por contrato (corretora) é só seu.' },
       { k: 'ativos.WIN.contrato', label: 'Contrato vigente', type: 'text', ph: 'Ex.: WINZ26' },
       { k: 'ativos.WIN.ponto', label: 'Valor do ponto (R$)', type: 'num', tip: 'ponto' },
       { k: 'ativos.WIN.custo_contrato', label: 'Custo por contrato (R$)', type: 'num', tip: 'custo' },
@@ -1409,32 +1541,55 @@
       { k: 'ativos.WDO.contrato', label: 'Contrato vigente', type: 'text', ph: 'Ex.: WDOZ26' },
       { k: 'ativos.WDO.ponto', label: 'Valor do ponto (R$)', type: 'num', tip: 'ponto' },
       { k: 'ativos.WDO.custo_contrato', label: 'Custo por contrato (R$)', type: 'num', tip: 'custo' },
-      { sec: 'Critérios para conta real' },
+      { sec: 'Critérios para conta real · compartilhado' },
       { k: 'criterios_real.min_ops', label: 'Mínimo de operações', type: 'int', tip: 'criterios' },
       { k: 'criterios_real.aderencia_pct', label: 'Aderência às regras (%)', type: 'num' },
       { k: 'criterios_real.fator_lucro', label: 'Fator de lucro mínimo', type: 'num' },
       { k: 'criterios_real.dd_max_pct', label: 'Drawdown máximo (%)', type: 'num' },
       { k: 'criterios_real.min_ops_por_setup', label: 'Mínimo de operações por setup', type: 'int' },
-      { sec: 'Calendário e rotina' },
+      { sec: 'Calendário e rotina · compartilhado', nota: 'Feriados e checklist valem para as duas contas, e cada mudança entra no histórico.' },
       { k: 'feriados', label: 'Feriados (sem pregão)', type: 'chips', w: 3, ph: 'AAAA-MM-DD e Enter' },
       { k: 'checklist', label: 'Checklist antes de operar', type: 'lines', rows: 6, w: 3 }
     ];
+    campos.forEach(function (f) { if (f.k && M.cfgPessoal(f.k)) f.p = true; });     // o que é pessoal é gravado em "config_pessoal"
     return ficha({
-      kind: 'doc', tabela: 'config', chave: 'config', podeExcluir: false,
+      kind: 'doc', tabela: 'config', chave: 'config', podeExcluir: false, escopo: 'm',
       carregar: function () { return clone(DT.D && DT.D.cfg) || {}; },
       rec: clone(DT.D && DT.D.cfg) || {},
       titulo: function () { return 'Parâmetros do diário'; },
-      // grava só o que você mudou, para os valores padrão do app continuarem valendo para o resto
-      paraGravar: function (rec, S) {
-        var guardado = clone(Store.doc('config')) || {};
+      // grava só o que você mudou (os valores padrão do app continuam valendo para o resto), cada coisa no seu documento:
+      // compartilhado -> "config" (as duas contas) e pessoal -> "config_pessoal" (só a sua)
+      gravar: async function (rec, S, force) {
+        var comp = clone(Store.doc('config')) || {}, pess = clone(Store.doc('config_pessoal')) || {}, mexeuC = false, mexeuP = false;
         campos.forEach(function (f) {
-          if (f.k && !same(getp(rec, f.k), getp(S.orig, f.k))) setp(guardado, f.k, getp(rec, f.k));
+          if (!f.k || same(getp(rec, f.k), getp(S.orig, f.k))) return;
+          if (f.p) { setp(pess, f.k, getp(rec, f.k)); mexeuP = true; } else { setp(comp, f.k, getp(rec, f.k)); mexeuC = true; }
         });
-        return guardado;
+        if (mexeuC) {
+          var cur = Store.docRow('config');
+          if (!force && S.meta.upd != null && cur && !sameTs(cur.updated_at, S.meta.upd)) { var ec = new Error('conflito'); ec.conflito = true; throw ec; }
+          await Store.saveDoc('config', comp, 'manual');
+        }
+        if (mexeuP) await Store.saveDoc('config_pessoal', pess, 'manual');
       },
       campos: campos
     });
   }
 
-  DT.F = { ficha: ficha, confirmar: confirmar, op: op, dia: dia, alerta: alerta, licao: licao, estudo: estudo, setup: setup, video: video, conteudo: conteudo, curso: curso, config: config };
+  /* ----- disciplina: o seu degrau (pessoal; o protocolo é compartilhado) ----- */
+  function disciplinaPessoal() {
+    return ficha({
+      kind: 'doc', tabela: 'disciplina_pessoal', chave: 'disciplina_pessoal', podeExcluir: false, escopo: 'p', small: false,
+      carregar: function () { return Store.doc('disciplina_pessoal') || {}; },
+      rec: Store.doc('disciplina_pessoal') || {},
+      titulo: function () { return 'Meu degrau de disciplina'; },
+      campos: [
+        { k: 'degrau', label: 'Degrau atual', type: 'int', req: true, nota: 'Quantas operações por dia você pode fazer neste degrau (veja a escada na aba Disciplina).' },
+        { k: 'vale_desde', label: 'Vale desde', type: 'date' },
+        { k: 'aceite', label: 'Aceite do contrato', type: 'text', w: 3, ph: 'Ex.: aceitei o contrato em 01/12/2026' }
+      ]
+    });
+  }
+
+  DT.F = { historico: historico, resumoEdicao: resumoEdicao, fecharTodas: fecharTodas, temAlteracoes: temAlteracoes, disciplinaPessoal: disciplinaPessoal, ficha: ficha, confirmar: confirmar, op: op, dia: dia, alerta: alerta, licao: licao, estudo: estudo, setup: setup, video: video, conteudo: conteudo, curso: curso, config: config };
 })();

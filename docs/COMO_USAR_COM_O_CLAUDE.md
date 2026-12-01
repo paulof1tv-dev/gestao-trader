@@ -23,6 +23,19 @@ node scripts/diario-cli.mjs export backup.json           cópia de segurança
 Tabelas: `setups, agenda, dias, operacoes, alertas, licoes, estudos, videos, conteudo`.
 Documentos: `config, curso, meta`.
 
+## O que é compartilhado e o que é só seu
+
+| | Tabelas / documentos |
+|---|---|
+| **Compartilhado** (as duas contas leem e editam o mesmo registro; cada mudança entra no histórico) | `setups`, `agenda`, `dias` (só a pré-abertura), `estudos`, `licoes` · `config`, `curso`, `disciplina`, `backtests`, `backtests_candles` |
+| **Só seu** | `operacoes`, `alertas`, `videos`, `conteudo` · `meta`, `config_pessoal` (capital, risco, limites, custo por contrato), `disciplina_pessoal` (degrau, aceite, espelho, placar) |
+
+- Em **`dias`** você manda tudo junto. A parte pessoal (`licao`, `seguiu_regras`, `violou_stop_diario`, `sem_operacao_motivo`, `notas`) é separada sozinha e fica só com a sua conta; o resto é a pré-abertura compartilhada.
+- Escrever em dado compartilhado muda para **as duas contas**. Confira antes de mexer em `setups`, `curso`, `disciplina` e na pré-abertura.
+- `delete` em tabela compartilhada apaga para todos (fica no histórico).
+- O histórico mostra o nome de quem fez a edição; quando é o Claude, aparece **✦ Claude**.
+- O banco é a **fonte da verdade**. Não grave mais em `data/diario.js`: o site não enxerga esse arquivo.
+
 ## Como o `upsert` funciona
 
 - O registro tem o **mesmo formato** do `window.DIARIO` (os campos que você já conhece: `data`, `vies`, `plano`, `ativo`, `direcao`…).

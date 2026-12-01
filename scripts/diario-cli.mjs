@@ -21,6 +21,7 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DTMap = require(join(RAIZ, 'web', 'js', 'mapping.js'));
 
 const TABELAS = DTMap.TABELAS;
+const TABELAS_USO = TABELAS.filter((t) => t !== 'dias_pessoal');     // a parte pessoal do dia é gravada junto com o dia
 const DOCS = DTMap.DOCS;
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 const MAX_IMG = 10 * 1024 * 1024;
@@ -34,13 +35,22 @@ const AJUDA = `Diário Trading B3 — linha de comando
   upsert <tabela> [arquivo.json]          grava 1 registro ou uma lista (sem arquivo: lê da entrada padrão)
         --replace                         troca o registro inteiro (padrão: só atualiza os campos enviados)
   delete <tabela> <chave>
-  doc get <config|curso|meta>
-  doc set <config|curso|meta> [arquivo.json]   (padrão: mistura com o que já existe; --replace troca tudo)
+  doc get <documento>                     lê um documento (veja a lista abaixo)
+  doc set <documento> [arquivo.json]      (padrão: mistura com o que já existe; --replace troca tudo)
   print <chave-da-operação> <imagem> [--legenda="texto"]
-  import <diario.js|arquivo.json> [--prints=pasta] [--sobrescrever] [--dry]
-  export [arquivo.json]                   cópia de segurança em JSON
+  import <diario.js|arquivo.json> [--prints=pasta] [--candles=estudos_candles.js] [--sobrescrever] [--dry]
+        (leva também os candles e as imagens dos estudos; os candles são achados ao lado do diário)
+  export [arquivo.json]                   cópia de segurança em JSON (config e disciplina já juntas)
 
-tabelas: ${TABELAS.join(', ')}
+COMPARTILHADO (as duas contas leem e editam o mesmo registro; cada mudança entra no histórico):
+  tabelas   setups, agenda, dias (só a pré-abertura), estudos, licoes
+  documentos config, curso, disciplina, backtests, backtests_candles
+PESSOAL (só da sua conta):
+  tabelas   operacoes, alertas, videos, conteudo
+  documentos meta, config_pessoal (capital e risco), disciplina_pessoal (degrau, placar)
+  Em "dias" você manda tudo junto: a parte pessoal (licao, seguiu_regras, violou_stop_diario,
+  sem_operacao_motivo, notas) é separada sozinha e fica só com você.
+
 A resposta sai em JSON na saída padrão; avisos e erros saem no stderr.`;
 
 /* ---------- ambiente ---------- */
@@ -127,7 +137,7 @@ export class Api {
 
   async upsertLinhas(tabela, linhas, ignorar = false) {
     for (let i = 0; i < linhas.length; i += 200) {
-      await this.json('POST', `/rest/v1/${tabela}?on_conflict=user_id,chave`, linhas.slice(i, i + 200),
+      await this.json('POST', `/rest/v1/${tabela}?on_conflict=${DTMap.conflito(tabela)}`, linhas.slice(i, i + 200),
         { Prefer: `resolution=${ignorar ? 'ignore' : 'merge'}-duplicates,return=minimal` });
     }
   }
@@ -141,6 +151,18 @@ export class Api {
     await this.req('POST', `/storage/v1/object/prints/${this.uid}/${arquivo.slice(3)}`,
       { body: buf, headers: { 'Content-Type': tipo, 'x-upsert': 'false' } });
     return arquivo;
+  }
+
+  /** Imagem dos estudos (backtests): vai para a pasta compartilhada "compartilhado", visível para todas as contas. */
+  async enviarImagemEstudo(caminhoDoc, arquivoLocal) {
+    const tipo = MIME[extname(arquivoLocal).toLowerCase()];
+    if (!tipo) throw new Error(`Formato não aceito (use png, jpg, webp ou gif): ${arquivoLocal}`);
+    const buf = readFileSync(arquivoLocal);
+    if (buf.length > MAX_IMG) throw new Error(`Imagem maior que 10 MB: ${arquivoLocal}`);
+    const destino = String(caminhoDoc).replace(/^prints\//, '');
+    await this.req('POST', `/storage/v1/object/compartilhado/${destino.split('/').map(encodeURIComponent).join('/')}`,
+      { body: buf, headers: { 'Content-Type': tipo, 'x-upsert': 'true' } });
+    return destino;
   }
 
   async apagarPrints(opChave) {
@@ -164,7 +186,7 @@ function deepMerge(a, b) {
 }
 function ehObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
 function exigeTabela(t) {
-  if (!TABELAS.includes(t)) throw new Error(`Tabela desconhecida: "${t || ''}". Use: ${TABELAS.join(', ')}.`);
+  if (!TABELAS_USO.includes(t)) throw new Error(`Tabela desconhecida: "${t || ''}". Use: ${TABELAS_USO.join(', ')}.`);
   return t;
 }
 function exigeDoc(k) {
@@ -178,7 +200,34 @@ function lerJson(arquivo, stdin) {
 }
 
 /* ---------- gravação de registros ---------- */
-export async function gravar(api, tabela, recs, { merge = true, origem = 'claude' } = {}) {
+const ehData = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+
+/**
+ * Grava registros. O "dia" tem duas partes: a pré-abertura (compartilhada, tabela "dias")
+ * e o relatório do dia (pessoal, tabela "dias_pessoal"); aqui você manda tudo junto e a divisão é automática.
+ */
+export async function gravar(api, tabela, recs, opts = {}) {
+  if (tabela !== 'dias') return gravarTabela(api, tabela, recs, opts);
+  const partes = recs.map((r) => {
+    if (!ehObj(r)) throw new Error('Cada registro precisa ser um objeto JSON.');
+    const s = DTMap.splitDia(r);
+    const chave = r.id != null && r.id !== '' ? String(r.id) : r.data;
+    const data = r.data || (ehData(chave) ? chave : undefined);
+    return { chave, data, comp: s.comp, pess: s.pess };
+  });
+  const comp = partes.filter((p) => Object.keys(p.comp).some((k) => k !== 'data' && k !== 'id') || !Object.keys(p.pess).length)
+    .map((p) => ({ ...p.comp, id: p.chave, ...(p.data ? { data: p.data } : {}) }));
+  const pess = partes.filter((p) => Object.keys(p.pess).length)
+    .map((p) => ({ ...p.pess, id: p.chave, ...(p.data ? { data: p.data } : {}) }));
+  const out = comp.length ? await gravarTabela(api, 'dias', comp, opts) : [];
+  if (pess.length) {
+    const r2 = await gravarTabela(api, 'dias_pessoal', pess, opts);
+    for (const x of r2) if (!out.some((y) => y.chave === x.chave)) out.push({ ...x, tabela: 'dias' });
+  }
+  return out;
+}
+
+async function gravarTabela(api, tabela, recs, { merge = true, origem = 'claude' } = {}) {
   const usados = new Map();            // ids de operação já distribuídos nesta chamada
   for (const r of recs) {
     if (!ehObj(r)) throw new Error('Cada registro precisa ser um objeto JSON.');
@@ -227,14 +276,36 @@ export function lerDiario(caminho) {
   return raw;
 }
 
-export async function importar(api, arquivo, { prints, sobrescrever = false, dry = false, origem = 'importado' } = {}) {
+/** Lê uma variável global de um arquivo .js do diário (ex.: window.ESTUDOS_CANDLES). */
+export function lerGlobal(caminho, nome) {
+  const w = {};
+  const ctx = vm.createContext({ window: w, self: w });
+  vm.runInContext(readFileSync(caminho, 'utf8'), ctx, { timeout: 5000 });
+  return w[nome] || ctx[nome] || null;
+}
+/** Todos os caminhos de imagem citados nos estudos (backtests). */
+export function imagensDosEstudos(bt) {
+  const caminhos = new Set();
+  for (const s of (bt && bt.sessoes) || []) {
+    for (const p of [s.imagem, s.imagem_profit, ...((s.ops || []).map((o) => o.imagem))]) if (p && !/^(https?:|data:)/.test(p)) caminhos.add(p);
+  }
+  return [...caminhos];
+}
+
+export async function importar(api, arquivo, { prints, candles, sobrescrever = false, dry = false, origem = 'importado' } = {}) {
   const raw = lerDiario(arquivo);
   const base = prints ? resolve(prints) : RAIZ;
   const { docs, linhas } = DTMap.rowsFromRaw(raw, origem);
+  // candles dos estudos: arquivo informado ou "estudos_candles.js" ao lado do diário
+  const arqCandles = candles ? resolve(candles) : join(dirname(resolve(arquivo)), 'estudos_candles.js');
+  if (!docs.backtests_candles && existsSync(arqCandles)) {
+    const c = lerGlobal(arqCandles, 'ESTUDOS_CANDLES');
+    if (c && typeof c === 'object') docs.backtests_candles = c;
+  }
   const porTabela = {};
   for (const l of linhas) (porTabela[l.tabela] ||= []).push(l.row);
 
-  const res = { docs: [], tabelas: {}, prints: { enviados: 0, semImagem: 0 }, dry };
+  const res = { docs: [], tabelas: {}, prints: { enviados: 0, semImagem: 0 }, estudos: { imagens_enviadas: 0, sem_imagem: 0 }, dry };
   for (const [t, rows] of Object.entries(porTabela)) {
     let novas = rows;
     if (!sobrescrever && !dry) {
@@ -263,26 +334,36 @@ export async function importar(api, arquivo, { prints, sobrescrever = false, dry
     await api.upsertLinhas(t, novas, !sobrescrever);
   }
   for (const [k, dados] of Object.entries(docs)) {
+    const tab = DTMap.tabelaDoc(k);          // compartilhado (config, curso, disciplina, backtests) ou pessoal (meta, config_pessoal, ...)
     if (!dry) {
-      const ja = await api.req('GET', `/rest/v1/documentos?select=chave&chave=eq.${k}`);
-      if (ja.length && !sobrescrever) { res.docs.push({ chave: k, acao: 'ignorado (já existe)' }); continue; }
-      await api.json('POST', '/rest/v1/documentos?on_conflict=user_id,chave', [{ chave: k, dados, origem }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+      const ja = await api.req('GET', `/rest/v1/${tab}?select=chave&chave=eq.${k}`);
+      if (ja.length && !sobrescrever) { res.docs.push({ chave: k, tabela: tab, acao: 'ignorado (já existe)' }); continue; }
+      await api.json('POST', `/rest/v1/${tab}?on_conflict=${DTMap.conflitoDoc(k)}`, [{ chave: k, dados, origem }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
     }
-    res.docs.push({ chave: k, acao: dry ? 'seria gravado' : 'gravado' });
+    res.docs.push({ chave: k, tabela: tab, acao: dry ? 'seria gravado' : 'gravado' });
+  }
+  // imagens dos estudos: só quando o documento "backtests" foi (ou seria) gravado agora, para não reenviar tudo à toa
+  const bt = res.docs.find((d) => d.chave === 'backtests');
+  if (bt && /gravado|seria/.test(bt.acao) && !/ignorado/.test(bt.acao)) {
+    for (const p of imagensDosEstudos(docs.backtests)) {
+      const f = isAbsolute(p) ? p : join(base, p);
+      if (!existsSync(f)) { res.estudos.sem_imagem++; continue; }
+      if (!dry) await api.enviarImagemEstudo(p, f);
+      res.estudos.imagens_enviadas++;
+    }
   }
   return res;
 }
 
+/** Tudo o que esta conta enxerga, no formato window.DIARIO (config, dia e disciplina já juntos). */
 export async function exportar(api) {
-  const raw = {};
-  for (const t of DTMap.LISTAS.concat(['conteudo'])) {
-    raw[t] = (await api.buscarTudo(t, 'select=*&order=created_at.asc')).map((r) => {
-      const rec = DTMap.fromRow(t, r);
-      for (const k of Object.keys(rec)) if (k.charAt(0) === '_') delete rec[k];
-      return rec;
-    });
-  }
-  for (const r of await api.buscarTudo('documentos', 'select=*')) raw[r.chave] = r.dados;
+  const tabelas = {};
+  for (const t of DTMap.TABELAS) tabelas[t] = new Map((await api.buscarTudo(t, 'select=*&order=created_at.asc')).map((r) => [r.chave, r]));
+  const docs = {};
+  for (const tab of ['documentos', 'documentos_compartilhados']) for (const r of await api.buscarTudo(tab, 'select=*')) docs[r.chave] = r;
+  const raw = DTMap.rawFrom(tabelas, docs);
+  raw.conteudo = [...tabelas.conteudo.values()].filter((r) => r.user_id === api.uid).map((r) => DTMap.fromRow('conteudo', r));   // só o meu, não o que o outro compartilhou
+  for (const t of [...DTMap.LISTAS, 'conteudo']) for (const rec of raw[t]) for (const k of Object.keys(rec)) if (k.charAt(0) === '_') delete rec[k];
   return raw;
 }
 
@@ -323,11 +404,22 @@ export async function main(argv, env = lerEnv(), stdin = lerStdin, saida = saida
         if (flags.ate) q += `&data=lte.${encodeURIComponent(flags.ate)}`;
         q += '&order=data.asc,chave.asc';
       } else q += '&order=created_at.asc';
+      if (a1 === 'dias') {      // pré-abertura (compartilhada) + o seu relatório do dia, já juntos
+        const mapa = async (t) => new Map((await api.buscarTudo(t, q)).map((r) => [r.chave, r]));
+        saida(DTMap.rawFrom({ dias: await mapa('dias'), dias_pessoal: await mapa('dias_pessoal') }, {}).dias);
+        return;
+      }
       saida((await api.buscarTudo(a1, q)).map((r) => DTMap.fromRow(a1, r)));
       return;
     }
     case 'get': {
       exigeTabela(a1); if (!a2) throw new Error('Informe a chave.'); await api.login();
+      if (a1 === 'dias') {
+        const [a, p] = [(await api.linhasPorChave('dias', [a2])).get(a2), (await api.linhasPorChave('dias_pessoal', [a2])).get(a2)];
+        if (!a && !p) throw new Error(`Não achei "${a2}" em dias.`);
+        saida(DTMap.rawFrom({ dias: new Map(a ? [[a2, a]] : []), dias_pessoal: new Map(p ? [[a2, p]] : []) }, {}).dias[0]);
+        return;
+      }
       const r = (await api.linhasPorChave(a1, [a2])).get(a2);
       if (!r) throw new Error(`Não achei "${a2}" em ${a1}.`);
       saida(DTMap.fromRow(a1, r));
@@ -341,16 +433,19 @@ export async function main(argv, env = lerEnv(), stdin = lerStdin, saida = saida
     }
     case 'delete': {
       exigeTabela(a1); if (!a2) throw new Error('Informe a chave.'); await api.login();
-      const apagados = await api.json('DELETE', `/rest/v1/${a1}?chave=eq.${encodeURIComponent(a2)}`, undefined, { Prefer: 'return=representation' });
-      if (!apagados || !apagados.length) throw new Error(`Não achei "${a2}" em ${a1}.`);
+      const apaga = (t) => api.json('DELETE', `/rest/v1/${t}?chave=eq.${encodeURIComponent(a2)}`, undefined, { Prefer: 'return=representation' });
+      const apagados = await apaga(a1);
+      const pessoal = a1 === 'dias' ? await apaga('dias_pessoal') : [];     // o relatório do dia (seu) vai junto
+      if (!(apagados && apagados.length) && !(pessoal && pessoal.length)) throw new Error(`Não achei "${a2}" em ${a1}.`);
       const prints = a1 === 'operacoes' ? await api.apagarPrints(a2) : 0;
-      saida({ tabela: a1, chave: a2, apagado: true, prints_apagados: prints });
+      saida({ tabela: a1, chave: a2, apagado: true, prints_apagados: prints, aviso: DTMap.ehCompartilhada(a1) ? 'registro compartilhado: sumiu para todas as contas (fica no histórico)' : undefined });
       return;
     }
     case 'doc': {
       const k = exigeDoc(a2); await api.login();
+      const tab = DTMap.tabelaDoc(k);       // compartilhado (um para o grupo) ou pessoal (um por conta)
       if (a1 === 'get') {
-        const r = await api.req('GET', `/rest/v1/documentos?select=*&chave=eq.${k}`);
+        const r = await api.req('GET', `/rest/v1/${tab}?select=*&chave=eq.${k}`);
         if (!r.length) throw new Error(`O documento "${k}" ainda não existe.`);
         saida(r[0].dados);
       } else if (a1 === 'set') {
@@ -358,11 +453,11 @@ export async function main(argv, env = lerEnv(), stdin = lerStdin, saida = saida
         if (!ehObj(novo)) throw new Error('O documento precisa ser um objeto JSON.');
         let dados = novo;
         if (!flags.replace) {
-          const r = await api.req('GET', `/rest/v1/documentos?select=dados&chave=eq.${k}`);
+          const r = await api.req('GET', `/rest/v1/${tab}?select=dados&chave=eq.${k}`);
           if (r.length) dados = deepMerge(r[0].dados || {}, novo);
         }
-        await api.json('POST', '/rest/v1/documentos?on_conflict=user_id,chave', [{ chave: k, dados, origem: 'claude' }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
-        saida({ documento: k, gravado: true });
+        await api.json('POST', `/rest/v1/${tab}?on_conflict=${DTMap.conflitoDoc(k)}`, [{ chave: k, dados, origem: 'claude' }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+        saida({ documento: k, escopo: DTMap.ehDocCompartilhado(k) ? 'compartilhado' : 'pessoal', gravado: true });
       } else throw new Error('Use: doc get <nome>  ou  doc set <nome> [arquivo.json]');
       return;
     }
@@ -381,7 +476,7 @@ export async function main(argv, env = lerEnv(), stdin = lerStdin, saida = saida
     case 'import': {
       if (!a1) throw new Error('Uso: import <diario.js|arquivo.json> [--prints=pasta] [--sobrescrever] [--dry]');
       await api.login();
-      saida(await importar(api, a1, { prints: flags.prints, sobrescrever: !!flags.sobrescrever, dry: !!flags.dry }));
+      saida(await importar(api, a1, { prints: flags.prints, candles: flags.candles, sobrescrever: !!flags.sobrescrever, dry: !!flags.dry }));
       return;
     }
     case 'export': {

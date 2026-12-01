@@ -173,7 +173,7 @@ test('export devolve o formato do diário, sem campos internos', async () => {
   const raw = JSON.parse(readFileSync(saida, 'utf8'));
   assert.ok(Array.isArray(raw.operacoes) && Array.isArray(raw.dias) && Array.isArray(raw.conteudo));
   assert.ok(raw.operacoes.every((o) => !Object.keys(o).some((k) => k.startsWith('_'))));
-  assert.equal(raw.config.capital_inicial, 1);
+  assert.equal(raw.config.capital_inicial, 7000);      // o capital pessoal (importado) prevalece sobre o do documento compartilhado
   // o que sai do export entra de volta no import sem erro
   const api = await new Api(env).login();
   const dry = await importar(api, saida, { dry: true });
@@ -186,4 +186,95 @@ test('rodando pelo terminal de verdade (processo separado) a saída sai em JSON'
   const { stdout } = await promisify(execFile)(process.execPath, [join(import.meta.dirname, '..', 'scripts', 'diario-cli.mjs'), 'list', 'dias'], { env: { ...process.env, ...env } });
   const dias = JSON.parse(stdout);
   assert.ok(dias.length >= 1 && dias[0].id);
+});
+
+test('dia: pré-abertura (compartilhada) e relatório do dia (pessoal) vão para tabelas diferentes, e voltam juntos', async () => {
+  const r = await rodar(['upsert', 'dias'], JSON.stringify({ data: '2026-12-01', vies: 'VENDA', plano: 'P', seguiu_regras: false, licao: 'minha lição', notas: 'n' }));
+  assert.deepEqual(r.map((x) => x.chave), ['2026-12-01']);
+  const comp = fake.tabelas.dias.get('2026-12-01'), pess = fake.tabelas.dias_pessoal.get('2026-12-01');
+  assert.deepEqual(Object.keys(comp.dados).sort(), ['data', 'plano', 'vies']);
+  assert.deepEqual(Object.keys(pess.dados).sort(), ['data', 'licao', 'notas', 'seguiu_regras']);
+  assert.equal(pess.data, '2026-12-01');
+  const junto = await rodar(['get', 'dias', '2026-12-01']);
+  assert.equal(junto.vies, 'VENDA'); assert.equal(junto.licao, 'minha lição'); assert.equal(junto.seguiu_regras, false);
+  assert.equal((await rodar(['list', 'dias', '--de=2026-12-01']))[0].licao, 'minha lição');
+  // atualizar só a parte pessoal de um dia que já existe (sem reenviar a data)
+  await rodar(['upsert', 'dias'], JSON.stringify({ id: '2026-12-01', violou_stop_diario: true }));
+  assert.equal(fake.tabelas.dias_pessoal.get('2026-12-01').dados.violou_stop_diario, true);
+  assert.equal(fake.tabelas.dias_pessoal.get('2026-12-01').dados.licao, 'minha lição');     // o resto continua
+  assert.equal(fake.tabelas.dias.get('2026-12-01').dados.vies, 'VENDA');
+  // um dia só com a parte pessoal (sem pré-abertura) não cria linha compartilhada
+  await rodar(['upsert', 'dias'], JSON.stringify({ data: '2026-12-02', sem_operacao_motivo: 'feriado local' }));
+  assert.equal(fake.tabelas.dias.has('2026-12-02'), false);
+  assert.equal(fake.tabelas.dias_pessoal.get('2026-12-02').dados.sem_operacao_motivo, 'feriado local');
+  assert.equal((await rodar(['get', 'dias', '2026-12-02'])).sem_operacao_motivo, 'feriado local');
+  // excluir o dia leva as duas partes e avisa que o compartilhado some para todos
+  const del = await rodar(['delete', 'dias', '2026-12-01']);
+  assert.match(del.aviso, /compartilhado/);
+  assert.equal(fake.tabelas.dias.has('2026-12-01'), false); assert.equal(fake.tabelas.dias_pessoal.has('2026-12-01'), false);
+  await assert.rejects(() => rodar(['upsert', 'dias_pessoal'], '{}'), /Tabela desconhecida/);
+});
+
+test('documentos: compartilhados e pessoais vão para a tabela certa', async () => {
+  const c = await rodar(['doc', 'set', 'disciplina'], JSON.stringify({ versao: '1', regras: [] }));
+  assert.equal(c.escopo, 'compartilhado');
+  assert.ok(fake.tabelas.documentos_compartilhados.has('disciplina'));
+  const p = await rodar(['doc', 'set', 'disciplina_pessoal'], JSON.stringify({ degrau: 1 }));
+  assert.equal(p.escopo, 'pessoal');
+  assert.ok(fake.tabelas.documentos.has('disciplina_pessoal'));
+  assert.deepEqual(await rodar(['doc', 'get', 'disciplina_pessoal']), { degrau: 1 });
+  await rodar(['doc', 'set', 'backtests'], JSON.stringify({ sessoes: [{ data: '2026-11-23' }] }));
+  await rodar(['doc', 'set', 'backtests'], JSON.stringify({ placar_geral: { n: 1 } }));
+  assert.deepEqual(await rodar(['doc', 'get', 'backtests']), { sessoes: [{ data: '2026-11-23' }], placar_geral: { n: 1 } });
+});
+
+test('import: divide dia, config e disciplina (compartilhado x pessoal) e o export junta de novo', async () => {
+  const arq = join(tmp, 'diario2.json');
+  writeFileSync(arq, JSON.stringify({
+    config: { capital_inicial: 3000, checklist: ['a'], ativos: { WIN: { ponto: 0.2, custo_contrato: 0.4 } } },
+    dias: [{ data: '2026-10-10', vies: 'COMPRA', seguiu_regras: true }],
+    disciplina: { versao: '1', degrau: 2, regras: [['R1']], baseline: { periodo: 'x' }, placar: [] },
+    backtests: { sessoes: [] },
+  }));
+  const r = await rodar(['import', arq, '--sobrescrever']);
+  const tabs = Object.fromEntries(r.docs.map((d) => [d.chave, d.tabela]));
+  assert.deepEqual(tabs, { config: 'documentos_compartilhados', config_pessoal: 'documentos', disciplina: 'documentos_compartilhados', disciplina_pessoal: 'documentos', backtests: 'documentos_compartilhados' });
+  assert.equal(fake.tabelas.dias.get('2026-10-10').dados.seguiu_regras, undefined);
+  assert.equal(fake.tabelas.dias_pessoal.get('2026-10-10').dados.seguiu_regras, true);
+  assert.deepEqual(fake.tabelas.documentos.get('config_pessoal').dados, { capital_inicial: 3000, ativos: { WIN: { custo_contrato: 0.4 } } });
+  assert.deepEqual(fake.tabelas.documentos_compartilhados.get('config').dados, { checklist: ['a'], ativos: { WIN: { ponto: 0.2 } } });
+  assert.deepEqual(Object.keys(fake.tabelas.documentos.get('disciplina_pessoal').dados).sort(), ['baseline', 'degrau', 'placar']);
+  const saida = join(tmp, 'volta.json');
+  await rodar(['export', saida]);
+  const raw = JSON.parse(readFileSync(saida, 'utf8'));
+  assert.equal(raw.config.capital_inicial, 3000); assert.equal(raw.config.ativos.WIN.custo_contrato, 0.4); assert.equal(raw.config.ativos.WIN.ponto, 0.2);
+  assert.equal(raw.disciplina.degrau, 2); assert.equal(raw.disciplina.regras.length, 1);
+  assert.equal(raw.dias.find((d) => d.data === '2026-10-10').seguiu_regras, true);
+});
+
+test('import dos estudos: candles ao lado do diário e imagens para a pasta compartilhada (sem reenviar na segunda vez)', async () => {
+  const proj = join(tmp, 'proj-estudos');
+  mkdirSync(join(proj, 'prints', 'estudos', '2026-11-23'), { recursive: true });
+  writeFileSync(join(proj, 'prints', 'estudos', '2026-11-23', 'a.png'), PNG);
+  writeFileSync(join(proj, 'prints', 'estudos', '2026-11-23', 'b.png'), PNG);
+  const bt = { sessoes: [{ data: '2026-11-23', ativo: 'WIN', imagem: 'prints/estudos/2026-11-23/a.png', imagem_profit: 'prints/estudos/2026-11-23/nao-existe.png',
+    ops: [{ n: 1, imagem: 'prints/estudos/2026-11-23/b.png' }, { n: 2, imagem: 'prints/estudos/2026-11-23/a.png' }] }] };
+  const arq = join(proj, 'diario.js');
+  writeFileSync(arq, 'window.DIARIO = ' + JSON.stringify({ backtests: bt }) + ';');
+  writeFileSync(join(proj, 'estudos_candles.js'), 'window.ESTUDOS_CANDLES = ' + JSON.stringify({ '2026-11-23|WIN': [[1, 2, 3, 4, 5]] }) + ';');
+
+  const seco = await rodar(['import', arq, '--prints=' + proj, '--dry']);
+  assert.equal(seco.estudos.imagens_enviadas, 2); assert.equal(seco.estudos.sem_imagem, 1);         // a.png e b.png existem (a.png citada 2x conta 1 vez)
+  assert.equal([...fake.storage.keys()].filter((k) => k.startsWith('compartilhado/')).length, 0);
+
+  const r = await rodar(['import', arq, '--prints=' + proj, '--sobrescrever']);     // (um teste anterior já criou o documento backtests)
+  assert.deepEqual(r.docs.map((d) => d.chave + ':' + d.tabela).sort(), ['backtests:documentos_compartilhados', 'backtests_candles:documentos_compartilhados']);
+  assert.deepEqual(Object.keys(fake.tabelas.documentos_compartilhados.get('backtests_candles').dados), ['2026-11-23|WIN']);
+  assert.deepEqual([...fake.storage.keys()].filter((k) => k.startsWith('compartilhado/')).sort(), ['compartilhado/estudos/2026-11-23/a.png', 'compartilhado/estudos/2026-11-23/b.png']);
+  assert.equal(r.estudos.imagens_enviadas, 2);
+
+  const antes = fake.log.filter((l) => l.includes('/storage/v1/object/compartilhado')).length;
+  const r2 = await rodar(['import', arq, '--prints=' + proj]);
+  assert.ok(r2.docs.every((d) => /ignorado/.test(d.acao)));
+  assert.equal(fake.log.filter((l) => l.includes('/storage/v1/object/compartilhado')).length, antes);     // não reenviou nada
 });

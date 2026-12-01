@@ -21,42 +21,53 @@ function fakeLocalStorage(ini = {}) {
 
 /* ---------- Supabase de mentira (só o que o store.js usa) ---------- */
 function fakeSupabase({ userId = 'u1', email = 'paulo@teste.com' } = {}) {
-  const db = {};                     // tabela -> linhas
+  const db = { perfis: [{ id: userId, nome: 'Paulo' }] };   // tabela -> linhas
   const storage = new Map();
-  const st = { chamadas: [], authCb: null, rtCb: null, status: null, sessao: { user: { id: userId, email, user_metadata: { nome: 'Paulo' } } }, falhaRede: false, seq: 0 };
+  const st = { upserts: [], apagados: [], chamadas: [], authCb: null, rtCb: null, status: null, sessao: { user: { id: userId, email, user_metadata: { nome: 'Paulo' } } }, falhaRede: false, seq: 0 };
   const tab = (t) => (db[t] ||= []);
   const stamp = () => new Date(Date.UTC(2026, 10, 1, 12, 0, st.seq++)).toISOString();
 
   class Q {
-    constructor(t) { this.t = t; this.op = 'select'; this.filtros = []; this.retornaUm = false; }
-    select() { if (this.op === 'select') this.op = 'select'; this.quer = true; return this; }
+    constructor(t) { this.t = t; this.op = 'select'; this.f = []; this.retornaUm = false; }
+    select() { return this; }
     order() { return this; }
+    limit(n) { this.lim = n; return this; }
     range(a, b) { this.faixa = [a, b]; return this; }
-    upsert(row, opts) { this.op = 'upsert'; this.row = row; this.opts = opts; return this; }
+    upsert(row, opts) { this.op = 'upsert'; this.row = row; this.opts = opts || {}; return this; }
+    update(v) { this.op = 'update'; this.valores = v; return this; }
     delete() { this.op = 'delete'; return this; }
-    eq(k, v) { this.filtros.push([k, v]); return this; }
+    eq(k, v) { this.f.push([k, (x) => x === v]); return this; }
+    in(k, arr) { this.f.push([k, (x) => arr.includes(x)]); return this; }
     single() { this.retornaUm = true; return this; }
     then(ok, no) { return this.exec().then(ok, no); }
     async exec() {
-      st.chamadas.push(`${this.op} ${this.t}`);
+      st.chamadas.push(this.op + ' ' + this.t);
       if (st.falhaRede) throw new Error('Failed to fetch');
       const linhas = tab(this.t);
+      const casa = (x) => this.f.every(([k, fn]) => fn(x[k]));
       if (this.op === 'select') {
+        let r = linhas.filter(casa);
         const [a, b] = this.faixa || [0, 999];
-        return { data: linhas.slice(a, b + 1), error: null };
+        r = this.faixa ? r.slice(a, b + 1) : r;
+        if (this.lim) r = r.slice(0, this.lim);
+        return { data: r, error: null };
       }
       if (this.op === 'upsert') {
         const rows = Array.isArray(this.row) ? this.row : [this.row];
+        st.upserts.push({ tabela: this.t, onConflict: this.opts.onConflict });
+        const porChave = this.opts.onConflict === 'chave';
         const saida = rows.map((r) => {
-          const i = linhas.findIndex((x) => x.user_id === r.user_id && x.chave === r.chave);
-          const novo = { id: i >= 0 ? linhas[i].id : `id-${st.seq}`, created_at: i >= 0 ? linhas[i].created_at : stamp(), ...r, updated_at: stamp() };
-          if (i >= 0) linhas[i] = novo; else linhas.push(novo);
+          const i = linhas.findIndex((x) => x.chave === r.chave && (porChave || x.user_id === r.user_id));
+          const novo = { id: i >= 0 ? linhas[i].id : 'id-' + st.seq, created_at: i >= 0 ? linhas[i].created_at : stamp(), ...r, updated_at: stamp() };
+          if (i >= 0) { if (porChave) novo.user_id = linhas[i].user_id; linhas[i] = novo; } else linhas.push(novo);   // como o gatilho do banco: quem criou continua sendo quem criou
           return novo;
         });
         return { data: this.retornaUm ? saida[0] : saida, error: null };
       }
+      if (this.op === 'update') { linhas.filter(casa).forEach((x) => Object.assign(x, this.valores)); return { data: null, error: null }; }
       if (this.op === 'delete') {
-        db[this.t] = linhas.filter((x) => !this.filtros.every(([k, v]) => x[k] === v));
+        st.apagados.push({ tabela: this.t, filtros: this.f.map(([k]) => k) });
+        db[this.t] = linhas.filter((x) => !casa(x));
         return { data: null, error: null };
       }
     }
@@ -305,4 +316,129 @@ test('nuvem: sem login a gravação é recusada; sair limpa os dados da memória
   await Store.signOut();
   assert.equal(Store.user, null);
   assert.equal(Store.list('dias').length, 0);
+});
+
+/* =========================== compartilhado x pessoal, histórico =========================== */
+test('local: o dia é gravado em duas partes (pré-abertura x relatório do dia) e volta junto', async () => {
+  const ls = fakeLocalStorage();
+  const { Store } = novoNavegador({ ls });
+  await Store.init();
+  const r = await Store.save('dias', { data: '2026-11-05', vies: 'VENDA', plano: 'P', zonas: [{ ativo: 'WIN' }], seguiu_regras: false, licao: 'minha lição', notas: 'n' });
+  assert.equal(r.vies, 'VENDA'); assert.equal(r.licao, 'minha lição');           // volta junto
+  const guardado = JSON.parse(ls.getItem('dt-local-v1')).tabelas;
+  assert.deepEqual(plain(Object.keys(guardado.dias[0].dados).sort()), ['data', 'plano', 'vies', 'zonas']);
+  assert.deepEqual(plain(Object.keys(guardado.dias_pessoal[0].dados).sort()), ['data', 'licao', 'notas', 'seguiu_regras']);
+  assert.equal(Store.raw().dias[0].seguiu_regras, false);
+  assert.equal(Store.list('dias').length, 1);
+  // pré-abertura sem parte pessoal: não cria linha pessoal
+  await Store.save('dias', { data: '2026-11-06', vies: 'COMPRA' });
+  assert.equal(JSON.parse(ls.getItem('dt-local-v1')).tabelas.dias_pessoal.length, 1);
+  // excluir o dia leva as duas partes
+  await Store.remove('dias', '2026-11-05');
+  const depois = JSON.parse(ls.getItem('dt-local-v1')).tabelas;
+  assert.equal(depois.dias.length, 1); assert.equal(depois.dias_pessoal.length, 0);
+});
+
+test('local: config e disciplina em documentos compartilhados + pessoais; RAW junta os dois', async () => {
+  const { Store } = novoNavegador();
+  await Store.init();
+  await Store.saveDoc('config', { feriados: ['2026-12-25'], ativos: { WIN: { contrato: 'WINZ26', ponto: 0.2 } } });
+  await Store.saveDoc('config_pessoal', { capital_inicial: 9000, ativos: { WIN: { custo_contrato: 0.5 } } });
+  await Store.saveDoc('disciplina', { versao: '1.0', regras: [['R1', 'x']] });
+  await Store.saveDoc('disciplina_pessoal', { degrau: 1 });
+  const R = Store.raw();
+  assert.deepEqual(plain(R.config), { feriados: ['2026-12-25'], capital_inicial: 9000, ativos: { WIN: { contrato: 'WINZ26', ponto: 0.2, custo_contrato: 0.5 } } });
+  assert.equal(R.disciplina.degrau, 1); assert.equal(R.disciplina.versao, '1.0');
+  await assert.rejects(() => Store.saveDoc('xyz', {}), /Documento inválido/);
+});
+
+test('local: importar um diário antigo divide dia, config e disciplina e exporta de novo junto', async () => {
+  const { Store } = novoNavegador();
+  await Store.init();
+  const diario = {
+    config: { capital_inicial: 5000, checklist: ['a'], ativos: { WIN: { ponto: 0.2, custo_contrato: 0.5 } } },
+    dias: [{ data: '2026-11-05', vies: 'VENDA', seguiu_regras: true }],
+    disciplina: { versao: '1', degrau: 2, regras: [], placar: [] }, backtests: { sessoes: [] },
+  };
+  const c = await Store.importAll(JSON.stringify(diario));
+  assert.equal(c.docs, 5);          // config, config_pessoal, disciplina, disciplina_pessoal, backtests
+  const R = Store.raw();
+  assert.equal(R.config.capital_inicial, 5000); assert.equal(R.config.ativos.WIN.custo_contrato, 0.5);
+  assert.equal(Store.doc('config').capital_inicial, undefined);         // compartilhado não tem o capital
+  assert.equal(Store.doc('config_pessoal').capital_inicial, 5000);
+  assert.equal(R.disciplina.degrau, 2);
+  const volta = JSON.parse(Store.exportData());
+  assert.equal(volta.dias[0].seguiu_regras, true); assert.equal(volta.config.capital_inicial, 5000); assert.deepEqual(plain(volta.backtests), { sessoes: [] });
+});
+
+test('local: histórico só registra dado compartilhado, com o que mudou, antes e depois', async () => {
+  const { Store } = novoNavegador();
+  await Store.init();
+  await Store.setNome('Paulo');
+  await Store.save('setups', { id: 'S1', nome: 'um', status: 'em_teste' });
+  await Store.save('setups', { id: 'S1', nome: 'um', status: 'validado' });
+  await Store.save('setups', { id: 'S1', nome: 'um', status: 'validado' });                // sem mudança: não entra
+  await Store.save('operacoes', { id: 'o1', data: '2026-11-05', ativo: 'WIN' });         // pessoal: não entra
+  await Store.saveDoc('curso', { nome: 'Curso' });
+  const h = await Store.historico({ limite: 10 });
+  assert.deepEqual(plain(h.map((x) => x.tabela + ':' + x.chave + ':' + x.acao)), ['documentos_compartilhados:curso:criou', 'setups:S1:alterou', 'setups:S1:criou']);
+  const alt = h.find((x) => x.acao === 'alterou');
+  assert.deepEqual(plain([alt.campos, alt.antes, alt.depois, alt.nome]), [['status'], { status: 'em_teste' }, { status: 'validado' }, 'Paulo']);
+  assert.equal(Store.ultimaEdicao(['setups']).acao, 'alterou');
+  assert.equal(Store.ultimaEdicao(['operacoes']), null);
+  assert.equal((await Store.historico({ tabela: 'setups', chave: 'S1' })).length, 2);
+  await Store.remove('setups', 'S1');
+  assert.equal((await Store.historico({ limite: 1 }))[0].acao, 'excluiu');
+});
+
+test('nuvem: compartilhado grava por "chave", pessoal por "user_id,chave"; o dia vai para duas tabelas', async () => {
+  const sup = fakeSupabase();
+  const { Store } = novoNavegador({ cloud: true, sup });
+  await Store.init(); await Store.loadAll();
+  await Store.save('dias', { data: '2026-11-05', vies: 'VENDA', seguiu_regras: true });
+  await Store.save('operacoes', { id: 'o1', data: '2026-11-05' });
+  await Store.saveDoc('config', { feriados: [] });
+  await Store.saveDoc('config_pessoal', { capital_inicial: 1 });
+  const alvo = (tabela) => sup.st.upserts.filter((u) => u.tabela === tabela).map((u) => u.onConflict);
+  assert.deepEqual(plain(alvo('dias')), ['chave']);
+  assert.deepEqual(plain(alvo('dias_pessoal')), ['user_id,chave']);
+  assert.deepEqual(plain(alvo('operacoes')), ['user_id,chave']);
+  assert.deepEqual(plain(alvo('documentos_compartilhados')), ['chave']);
+  assert.deepEqual(plain(alvo('documentos')), ['user_id,chave']);
+  assert.equal(sup.db.dias[0].dados.seguiu_regras, undefined);
+  assert.equal(sup.db.dias_pessoal[0].dados.seguiu_regras, true);
+  assert.equal(Store.get('dias', '2026-11-05').seguiu_regras, true);
+  assert.equal(Store.raw().config.capital_inicial, 1);
+  // excluir: o compartilhado sai sem filtrar pelo dono; o pessoal só o meu
+  await Store.remove('dias', '2026-11-05');
+  const ap = sup.st.apagados.map((a) => a.tabela + ':' + a.filtros.join('+'));
+  assert.deepEqual(plain(ap), ['dias:chave', 'dias_pessoal:user_id+chave']);
+});
+
+test('nuvem: o amigo vê o compartilhado do Paulo, edita sem virar dono, e o histórico chega por realtime', async () => {
+  const sup = fakeSupabase({ userId: 'amigo', email: 'amigo@teste.com' });
+  sup.db.perfis = [{ id: 'amigo', nome: 'Marcos' }];
+  sup.db.setups = [{ id: 's1', user_id: 'paulo', chave: 'S1', dados: { nome: 'um' }, origem: 'manual', updated_at: '2026-11-01T00:00:00.000Z' }];
+  sup.db.documentos_compartilhados = [{ chave: 'curso', user_id: 'paulo', dados: { nome: 'Curso' }, origem: 'manual', updated_at: '2026-11-01T00:00:00.000Z' }];
+  sup.db.historico = [{ id: 1, criado_em: '2026-11-01T10:00:00Z', tabela: 'setups', chave: 'S1', acao: 'criou', nome: 'Paulo', origem: 'manual', campos: ['nome'] }];
+  const { Store } = novoNavegador({ cloud: true, sup });
+  await Store.init(); await Store.loadAll(); Store.startRealtime();
+  assert.equal(Store.user.nome, 'Marcos');                                     // nome vem do perfil
+  assert.deepEqual(plain(Store.list('setups').map((s) => s.id)), ['S1']);
+  assert.equal(Store.doc('curso').nome, 'Curso');
+  assert.equal(Store.ultimaEdicao(['setups']).nome, 'Paulo');
+  const r = await Store.save('setups', { id: 'S1', nome: 'um editado' }, { chave: 'S1' });
+  assert.equal(sup.db.setups.length, 1);                                       // editou a MESMA linha, sem duplicar
+  assert.equal(sup.db.setups[0].user_id, 'paulo');                             // quem criou continua sendo o Paulo
+  assert.equal(r.nome, 'um editado');
+  // o gatilho do banco grava o histórico e o realtime avisa
+  const ev = []; Store.onChange((e) => ev.push(e));
+  const nova = { id: 2, criado_em: '2026-11-01T11:00:00Z', tabela: 'setups', chave: 'S1', acao: 'alterou', nome: 'Marcos', origem: 'manual', campos: ['nome'] };
+  sup.db.historico.push(nova);                                                 // (o gatilho do banco gravou a linha...)
+  sup.st.rtCb({ table: 'historico', eventType: 'INSERT', new: nova });         // (...e o realtime avisou)
+  assert.equal(Store.ultimaEdicao(['setups']).nome, 'Marcos');
+  assert.deepEqual(plain(ev.map((e) => e.tabela + ':' + e.remoto)), ['historico:true']);
+  assert.equal((await Store.historico({ tabela: 'setups' })).length, 2);
+  await Store.setNome('Marcos Silva');
+  assert.equal(sup.db.perfis[0].nome, 'Marcos Silva');
 });
