@@ -14,6 +14,6 @@
          a chave "service_role".)
    ============================================================ */
 window.DT_CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: ''
+  SUPABASE_URL: 'https://soawcqjqlfvfxbnreuvr.supabase.co',
+  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNvYXdjcWpxbGZ2ZnhibnJldXZyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwODA2OTcsImV4cCI6MjExMTY1NjY5N30.GJk1SHW4Oa3mBLOYE5Bi3dVaVc3M9jCZOtuLthZJMys'
 };
