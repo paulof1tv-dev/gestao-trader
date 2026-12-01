@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criarFake } from './fake-supabase.mjs';
-import { main, importar, Api } from '../scripts/diario-cli.mjs';
+import { main, importar, Api, caminhoDeEstudoValido } from '../scripts/diario-cli.mjs';
 
 let fake, env, tmp;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -115,6 +115,24 @@ test('delete de operação apaga também os prints do storage', async () => {
   assert.equal(r.prints_apagados, 1);
   assert.ok(![...fake.storage.keys()].some((k) => k.startsWith('u1/2026-11-05-01/')));
   await assert.rejects(() => rodar(['delete', 'operacoes', '2026-11-05-01']), /Não achei/);
+});
+
+test('imagem-estudo: vai para a pasta compartilhada e recusa caminhos que saem da pasta dos estudos', async () => {
+  const img = join(tmp, 'dia.png');
+  writeFileSync(img, PNG);
+  const alvo = 'prints/estudos/2026-12-01/dia_2026-12-01_WIN_estudo.png';
+  const r = await rodar(['imagem-estudo', alvo, img]);
+  assert.equal(r.caminho_no_estudo, alvo);
+  assert.ok(fake.storage.has('compartilhado/estudos/2026-12-01/dia_2026-12-01_WIN_estudo.png'));
+  await rodar(['imagem-estudo', alvo, img]);        // mandar de novo substitui, sem erro
+  for (const ruim of ['prints/op/x.png', 'estudos/x.png', 'prints/estudos/../../u1/x.png', 'prints/estudos//x.png', 'prints/estudos/a\\b.png', 'prints/estudos/']) {
+    await assert.rejects(() => rodar(['imagem-estudo', ruim, img]), /deve começar com prints\/estudos/, ruim);
+  }
+  await assert.rejects(() => rodar(['imagem-estudo', alvo, join(tmp, 'x.txt')]), /Formato não aceito|ENOENT/);
+  await assert.rejects(() => rodar(['imagem-estudo', alvo]), /Uso: imagem-estudo/);
+  assert.equal(caminhoDeEstudoValido(alvo), true);
+  assert.equal(caminhoDeEstudoValido('prints/estudos/2026-12-01/..'), false);
+  fake.storage.delete('compartilhado/estudos/2026-12-01/dia_2026-12-01_WIN_estudo.png');     // limpa: o teste de import dos estudos conta o que há na pasta compartilhada
 });
 
 test('doc set mistura em profundidade; --replace troca tudo', async () => {

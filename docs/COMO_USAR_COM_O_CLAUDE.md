@@ -27,12 +27,13 @@ node scripts/diario-cli.mjs delete operacoes 2026-11-05-02
 node scripts/diario-cli.mjs doc get config               parâmetros / curso
 node scripts/diario-cli.mjs doc set config arquivo.json
 node scripts/diario-cli.mjs print 2026-11-05-02 foto.png --legenda="Entrada no OB"
+node scripts/diario-cli.mjs imagem-estudo prints/estudos/2026-12-01/dia.png ./dia.png   imagem de estudo (compartilhada)
 node scripts/diario-cli.mjs import data/diario.js [--dry]
 node scripts/diario-cli.mjs export backup.json           cópia de segurança
 ```
 
 Tabelas: `setups, agenda, dias, operacoes, alertas, licoes, estudos, videos, conteudo`.
-Documentos: `config, curso, meta`.
+Documentos compartilhados: `config, curso, disciplina, backtests, backtests_candles`. Documentos só seus: `meta, config_pessoal, disciplina_pessoal`.
 
 ## O que é compartilhado e o que é só seu
 

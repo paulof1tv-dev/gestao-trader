@@ -1274,6 +1274,10 @@
         { k: 'seguiu_regras', label: 'Seguiu as regras?', type: 'bool', tip: 'seguiu' },
         { k: 'erros', label: 'Erros', type: 'chips', tip: 'erros', w: 3,
           sugg: function () { return frequentes('operacoes', 'erros', ['Entrada antecipada', 'Sem confirmação', 'Stop movido', 'Aumentou a mão', 'Operou fora do horário']); } },
+        { k: 'acertos', label: 'Acertos', type: 'chips', w: 3, ph: 'Ex.: stop e alvo enviados junto com a ordem' },
+        { k: 'violacoes', label: 'Regras violadas', type: 'chips', w: 3, ph: 'Ex.: R9' },
+        { k: 'checklist_prevoo', label: 'Pré-voo (uma pergunta por linha, ✓ ou ✗)', type: 'lines', rows: 6, w: 3 },
+        { k: 'analise', label: 'Análise da operação', type: 'area', w: 3 },
         { k: 'obs', label: 'Observações', type: 'area', w: 3 }
       ]
     });

@@ -59,6 +59,8 @@ Pedido: o Paulo e o amigo usarem o Claude Code e o Claude Cowork para analisar a
 - Motivo da troca por sessão (em vez de uma chave que dá acesso direto): limita o estrago se a chave vazar (1 hora de sessão, revogável) e reaproveita as regras que já foram testadas.
 - A chave de uma pessoa nunca alcança os dados privados de outra.
 - Uma skill (`skills/diario-b3`) ensina o Claude a fechar o dia: ler o Profit, mostrar o que vai gravar, **pedir confirmação** e gravar só no diário de quem é dono da chave.
+- **(1/12/2026)** Quem fecha o dia grava, além dos números, a **análise** da operação, o **pré-voo** (✓/✗ por pergunta), os **acertos** e as **regras violadas**. Esses campos já existiam no banco mas o site não os mostrava; agora aparecem no Diário (ficha da operação) e podem ser editados lá. O comando `imagem-estudo` do script envia as imagens da aba Estudos (pasta compartilhada), só em `prints/estudos/` e sem `..`.
+- Skills mais completas (método de trabalho, disciplina pessoal) **não vão para o GitHub**: o método e os números de cada pessoa ficam no computador dela. O repositório só leva a skill genérica `skills/diario-b3`.
 - Arquivos: `supabase/migrations/0003_chaves_de_api.sql`, `supabase/functions/sessao/`, `docs/API.md`, `docs/api/openapi.yaml`.
 
 ## Decisões do Claude para o Paulo vetar

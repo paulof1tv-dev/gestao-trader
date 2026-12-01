@@ -627,19 +627,27 @@ function refresh() {
   RAW = (window.DTStore ? DTStore.raw() : null) || {};
   D = prepare(RAW);
 }
+/** Lista de textos (campo que pode vir como lista, texto solto ou vazio). */
+function listaTxt(v) { return Array.isArray(v) ? v.map(String).filter(Boolean) : (v ? [String(v)] : []); }
 function opDetail(o) {
   const a = D.cfg.ativos[o.ativo] || {};
+  const chipsDe = (v, vazio) => v.length ? h('div', { class: 'chips' }, v.map(e => h('span', { class: 'chip', text: e }))) : vazio;
+  const prevoo = listaTxt(o.checklist_prevoo), acertos = listaTxt(o.acertos), erros = listaTxt(o.erros), viol = listaTxt(o.violacoes);
   const kv = [
     ['Contrato', (a.contrato || '') + ' · ' + o.contratos + ' contrato(s)'],
     ['Horário (BRT / AC)', (o.hora_entrada || '—') + ' → ' + (o.hora_saida || '—') + '  /  ' + (o.hora_entrada ? ac(o.hora_entrada) : '—') + ' → ' + (o.hora_saida ? ac(o.hora_saida) : '—')],
     ['Alvos', (o.alvos || []).length ? o.alvos.join(' · ') : '—'],
     ['Movimentos do stop', (o.movimentos_stop || []).length ? o.movimentos_stop.join(' → ') : '—'],
     ['Resultado', 'bruto ' + brl(o.bruto) + ' − custos ' + brl(o.custos) + ' = líquido ' + brl(o.liquido, true) + (o.r != null ? '  (' + sgn(o.r, 2) + ' R)' : '')],
+    ['Análise', o.analise ? h('div', { style: 'white-space:pre-wrap;overflow-wrap:anywhere', text: String(o.analise) }) : '—'],
+    ['Pré-voo', prevoo.length ? h('ul', { style: 'margin:0;padding:0;list-style:none' }, prevoo.map(m => h('li', { style: /^\s*[✗✕×]/.test(m) ? 'color:var(--crit)' : '', text: m }))) : '—'],
     ['Motivos da entrada', (o.motivos_entrada || []).length ? h('ul', { style: 'margin:0;padding-left:18px' }, o.motivos_entrada.map(m => h('li', { text: m }))) : '—'],
     ['Motivo da saída', o.motivo_saida || '—'],
     ['Contexto HTF', o.contexto_htf || '—'],
     ['Estado emocional', o.estado_emocional != null ? o.estado_emocional + ' / 5' : '—'],
-    ['Erros', (o.erros || []).length ? h('span', null, o.erros.map(e => h('span', { class: 'chip', style: 'margin-right:4px', text: e }))) : 'nenhum'],
+    ['Acertos', chipsDe(acertos, '—')],
+    ['Erros', chipsDe(erros, 'nenhum')],
+    ['Violações das regras', chipsDe(viol, '—')],
     ['Nota de execução', o.nota_execucao || '—'],
     ['Observações', o.obs || '—']
   ];

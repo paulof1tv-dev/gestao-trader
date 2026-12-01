@@ -87,6 +87,18 @@ curl -s -X POST "$SUPABASE_URL/storage/v1/object/prints/<user_id>/<chave-da-oper
 
 Depois acrescente na operação, em `dados.prints`: `{"arquivo":"st/<chave-da-operação>/<arquivo>.png","legenda":"…"}`. O script `print` faz tudo isso.
 
+Campos de texto da operação que o site mostra na ficha (todos opcionais): `analise` (veredito e leitura, texto livre), `checklist_prevoo` (lista de textos, um por pergunta, começando com ✓ ou ✗), `acertos`, `erros` e `violacoes` (listas de textos), além de `motivos_entrada`, `motivo_saida`, `contexto_htf`, `estado_emocional`, `nota_execucao`, `seguiu_regras` e `obs`.
+
+### 3.4 Imagens de estudo (compartilhadas)
+
+As imagens da aba Estudos ficam numa pasta que **todas as contas enxergam** (bucket `compartilhado`), por isso a mesma imagem vale para as duas. O caminho gravado na sessão do estudo (`imagem`, `imagem_profit`, `ops[].imagem`) começa com `prints/estudos/`; no armazenamento ele perde o `prints/`:
+
+```bash
+node scripts/diario-cli.mjs imagem-estudo prints/estudos/2026-12-01/dia_2026-12-01_WIN_estudo.png ./dia.png
+```
+
+Por HTTP: `POST $SUPABASE_URL/storage/v1/object/compartilhado/estudos/2026-12-01/dia_2026-12-01_WIN_estudo.png` com `x-upsert: true`. Enviar de novo o mesmo caminho **substitui** a imagem para todas as contas. O comando recusa caminhos fora de `prints/estudos/` ou com `..`.
+
 ## 4. O que é compartilhado e o que é só seu
 
 | Compartilhado (as duas contas leem e editam; cada mudança entra no histórico) | Só seu |

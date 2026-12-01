@@ -2,8 +2,8 @@
 /* ============================================================
    diario-cli — ferramenta para o Claude (ou para você) gravar no diário online.
 
-   Entra no Supabase com o e-mail e a senha do Paulo (login normal, igual ao do app),
-   então as mesmas regras de segurança valem: só enxerga e altera os dados dele.
+   Entra no Supabase com a chave pessoal (dtk_) ou com o login de QUEM usa (igual ao app),
+   então as mesmas regras de segurança valem: só enxerga e altera os dados dessa conta.
    Tudo que grava aqui leva a marca "✦ Claude" (origem = claude).
 
    Configuração: copie .env.local.example para .env.local e preencha.
@@ -38,6 +38,8 @@ const AJUDA = `Diário Trading B3 — linha de comando
   doc get <documento>                     lê um documento (veja a lista abaixo)
   doc set <documento> [arquivo.json]      (padrão: mistura com o que já existe; --replace troca tudo)
   print <chave-da-operação> <imagem> [--legenda="texto"]
+  imagem-estudo <caminho-no-estudo> <imagem>   imagem de um estudo (pasta COMPARTILHADA)
+        ex.: imagem-estudo prints/estudos/2026-12-01/dia_2026-12-01_WIN_estudo.png ./saida/dia.png
   import <diario.js|arquivo.json> [--prints=pasta] [--candles=estudos_candles.js] [--sobrescrever] [--dry]
         (leva também os candles e as imagens dos estudos; os candles são achados ao lado do diário)
   export [arquivo.json]                   cópia de segurança em JSON (config e disciplina já juntas)
@@ -196,6 +198,12 @@ export class Api {
   }
 }
 
+/** Caminho de imagem de estudo: prints/estudos/<...>, sem "..", barra invertida, caractere de controle ou parte vazia (não sai da pasta dos estudos). */
+export function caminhoDeEstudoValido(c) {
+  const t = String(c || '');
+  if (!/^prints\/estudos\/./.test(t) || t.includes('\\') || /[\u0000-\u001f]/.test(t)) return false;
+  return t.split('/').every((parte) => parte !== '' && parte !== '.' && parte !== '..');
+}
 function seg(s) { return String(s).replace(/[^A-Za-z0-9._-]+/g, '_'); }
 function nomeSeguro(nome) {
   return String(nome || 'print').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-60) || 'print';
@@ -493,6 +501,13 @@ export async function main(argv, env = lerEnv(), stdin = lerStdin, saida = saida
       if (typeof flags.legenda === 'string') novo.legenda = flags.legenda;
       await gravar(api, 'operacoes', [{ id: a1, prints: [...((op.dados && op.dados.prints) || []), novo] }]);
       saida({ operacao: a1, print: novo });
+      return;
+    }
+    case 'imagem-estudo': {
+      if (!a1 || !a2) throw new Error('Uso: imagem-estudo <caminho-no-estudo> <imagem>');
+      if (!caminhoDeEstudoValido(a1)) throw new Error('O caminho no estudo deve começar com prints/estudos/ e não pode ter "..", barra invertida ou partes vazias.');
+      await api.login();
+      saida({ enviado: await api.enviarImagemEstudo(a1, a2), caminho_no_estudo: a1, aviso: 'imagem compartilhada: aparece para todas as contas' });
       return;
     }
     case 'import': {
