@@ -56,7 +56,7 @@ A resposta sai em JSON na saída padrão; avisos e erros saem no stderr.`;
 /* ---------- ambiente ---------- */
 export function lerEnv(base = process.env, raiz = RAIZ) {
   const env = { ...base };
-  const arq = join(raiz, '.env.local');
+  const arq = base.DIARIO_ENV_FILE || join(raiz, '.env.local');      // DIARIO_ENV_FILE: outro arquivo de configuração (os testes usam para não ler o seu .env.local de verdade)
   if (existsSync(arq)) {
     for (const linha of readFileSync(arq, 'utf8').split(/\r?\n/)) {
       if (/^\s*#/.test(linha)) continue;

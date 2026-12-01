@@ -183,7 +183,8 @@ test('export devolve o formato do diário, sem campos internos', async () => {
 test('rodando pelo terminal de verdade (processo separado) a saída sai em JSON', async () => {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
-  const { stdout } = await promisify(execFile)(process.execPath, [join(import.meta.dirname, '..', 'scripts', 'diario-cli.mjs'), 'list', 'dias'], { env: { ...process.env, ...env } });
+  const { stdout } = await promisify(execFile)(process.execPath, [join(import.meta.dirname, '..', 'scripts', 'diario-cli.mjs'), 'list', 'dias'],
+    { env: { ...process.env, ...env, DIARIO_ENV_FILE: join(import.meta.dirname, 'nao-existe.env') } });      // não deixa o teste ler o .env.local de verdade (com a chave real)
   const dias = JSON.parse(stdout);
   assert.ok(dias.length >= 1 && dias[0].id);
 });

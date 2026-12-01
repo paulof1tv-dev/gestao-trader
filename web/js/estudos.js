@@ -47,7 +47,9 @@ function SMCChartLib() {
     '.smc-props input[type=text]{background:#0b0e15;color:#fff;border:1px solid #2a2e39;border-radius:6px;height:30px;padding:0 8px;font:inherit;min-width:160px;flex:1 1 180px}' +
     '.smc-props label{display:flex;gap:4px;align-items:center;font-size:12.5px}' +
     '.smc-help{padding:5px 9px;font-size:11.5px;color:#8b93a7;border-top:1px solid #2a2e39}' +
-    '@media (max-width:640px){.smc-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.smc-g{flex-wrap:nowrap}.smc-cv{height:clamp(300px,58vh,560px)}}';
+    '@media (max-width:640px){.smc-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.smc-g{flex-wrap:nowrap}.smc-cv{height:clamp(300px,58vh,560px)}}' +
+    '@media (orientation:landscape) and (max-height:520px){.smc-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.smc-g{flex-wrap:nowrap}.smc-cv{height:clamp(220px,68vh,420px)}}' +
+    '@media (pointer:coarse){.smc button{height:36px;min-width:36px}.smc .sw{width:26px;min-width:26px;height:26px}}';
   function css() { if (document.getElementById('smc-css')) return; var s = document.createElement('style'); s.id = 'smc-css'; s.textContent = CSS; document.head.appendChild(s); }
   function el(tag, attrs, kids) {
     var e = document.createElement(tag); attrs = attrs || {};
