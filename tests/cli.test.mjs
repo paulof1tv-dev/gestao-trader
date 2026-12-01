@@ -315,6 +315,12 @@ test('chave pessoal (DIARIO_CHAVE): entra sem e-mail nem senha e grava como a pe
   } finally { await f2.fechar(); }
 });
 
+test('chave pessoal: .env.local com os dados do Supabase mas sem a chave pede a DIARIO_CHAVE (e não e-mail e senha)', async () => {
+  const soDadosDoSupabase = { SUPABASE_URL: fake.url, SUPABASE_ANON_KEY: 'anon', DIARIO_CHAVE: '' };
+  await assert.rejects(() => rodar(['whoami'], '', soDadosDoSupabase), /Faltam no \.env\.local: DIARIO_CHAVE\. Crie a sua no site em Config/);
+  await assert.rejects(() => rodar(['whoami'], '', { ...soDadosDoSupabase, DIARIO_EMAIL: fake.email }), /Faltam no \.env\.local: DIARIO_PASSWORD/);     // e-mail sem senha: mensagem antiga
+});
+
 test('chave pessoal: revogada, inventada ou função ainda não publicada dão mensagens claras', async () => {
   const chave = 'dtk_' + 'ab'.repeat(32);
   const f2 = await criarFake({ chaves: { [chave]: { revogada: true } } });

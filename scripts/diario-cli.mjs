@@ -111,6 +111,9 @@ export class Api {
   async login() {
     if (this.token) return this;
     if (this.chave) return this.loginComChave();
+    if (this.url && this.anon && !this.email && !this.senha) {       // .env.local já com os dados do Supabase, só falta a chave da pessoa
+      throw new Error('Faltam no .env.local: DIARIO_CHAVE. Crie a sua no site em Config → Chaves de acesso → Criar chave e cole depois de DIARIO_CHAVE= (nunca use a chave de outra pessoa).');
+    }
     const falta = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'DIARIO_EMAIL', 'DIARIO_PASSWORD'].filter((k) => !{ SUPABASE_URL: this.url, SUPABASE_ANON_KEY: this.anon, DIARIO_EMAIL: this.email, DIARIO_PASSWORD: this.senha }[k]);
     if (falta.length) throw new Error(`Faltam no .env.local: ${falta.join(', ')} (ou DIARIO_CHAVE no lugar de e-mail e senha). Copie .env.local.example e preencha.`);
     try {
