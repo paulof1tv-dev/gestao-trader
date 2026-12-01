@@ -92,7 +92,12 @@
 
   var bucket = {
     upload: function () { return rede().then(function () { return { error: null }; }); },
-    createSignedUrl: function () { return Promise.resolve({ data: { signedUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }, error: null }); },
+    // devolve uma imagem de verdade (SVG 640x360 com o nome do arquivo), para dar para ver as miniaturas e a ampliação
+    createSignedUrl: function (caminho) {
+      var nome = String(caminho || '').split('/').pop().replace(/[<>&"']/g, '');
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#264653"/><text x="24" y="56" fill="#fff" font-size="26" font-family="sans-serif">Print de teste</text><text x="24" y="96" fill="#9fd" font-size="16" font-family="sans-serif">' + nome + '</text></svg>';
+      return Promise.resolve({ data: { signedUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) }, error: null });
+    },
     remove: function () { return Promise.resolve({ error: null }); },
     list: function () { return Promise.resolve({ data: [], error: null }); }
   };

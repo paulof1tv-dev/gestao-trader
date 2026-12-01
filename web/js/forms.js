@@ -1253,6 +1253,8 @@
         { k: 'setup', label: 'Setup', type: 'sel', opts: setupOpts, tip: 'setup' },
         { k: 'hora_entrada', label: 'Entrada (horário de Brasília)', type: 'time', ac: true },
         { k: 'hora_saida', label: 'Saída (horário de Brasília)', type: 'time', ac: true },
+        { sec: 'Prints' },       // logo no começo: o gráfico é o que se quer ver primeiro, sem rolar por campos vazios
+        { k: 'prints', label: 'Prints do gráfico', type: 'prints', w: 3 },
         { sec: 'Preços' },
         { k: 'preco_entrada', label: 'Preço de entrada', type: 'num' },
         { k: 'stop_inicial', label: 'Stop inicial', type: 'num', tip: 'stop' },
@@ -1272,9 +1274,7 @@
         { k: 'seguiu_regras', label: 'Seguiu as regras?', type: 'bool', tip: 'seguiu' },
         { k: 'erros', label: 'Erros', type: 'chips', tip: 'erros', w: 3,
           sugg: function () { return frequentes('operacoes', 'erros', ['Entrada antecipada', 'Sem confirmação', 'Stop movido', 'Aumentou a mão', 'Operou fora do horário']); } },
-        { k: 'obs', label: 'Observações', type: 'area', w: 3 },
-        { sec: 'Prints' },
-        { k: 'prints', label: 'Prints do gráfico', type: 'prints', w: 3 }
+        { k: 'obs', label: 'Observações', type: 'area', w: 3 }
       ]
     });
   }

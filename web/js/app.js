@@ -256,9 +256,15 @@ function chartBox(title, sub, draw, tableFn, legend) {
 }
 function simpleTable(head, rows, numCols) {
   numCols = numCols || [];
+  // texto longo (observações, lições…) ganha uma largura mínima legível e quebra de linha; texto curto não quebra (evita "qui / 05/11" em duas linhas)
+  const tam = c => (c && c.nodeType ? (c.textContent || '') : String(c == null ? '' : c)).length;
+  const cls = (c, i) => numCols.indexOf(i) >= 0 ? 'num' : tam(c) > 24 ? 'txt' : 'nw';
+  // texto muito longo mostra 3 linhas e abre inteiro ao tocar (a linha da tabela não vira uma coluna de 20 linhas)
+  const corpo = c => (typeof c === 'string' && c.length > 90)
+    ? h('div', { class: 'clip', title: 'Toque para ver o texto todo', onclick: e => e.currentTarget.classList.toggle('open') }, c) : c;
   return h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
     h('thead', null, h('tr', null, head.map((x, i) => h('th', { class: numCols.indexOf(i) >= 0 ? 'num' : '', text: x })))),
-    h('tbody', null, rows.map(r => h('tr', null, r.map((c, i) => h('td', { class: numCols.indexOf(i) >= 0 ? 'num' : '' }, c)))))));
+    h('tbody', null, rows.map(r => h('tr', null, r.map((c, i) => h('td', { class: cls(c, i) }, corpo(c))))))));
 }
 function status(kind, label) {
   const ic = { good: '✓', warn: '!', crit: '✕', idle: '·' }[kind] || '·';
@@ -475,7 +481,7 @@ function agendaTable(fromDate, max) {
     h('tbody', null, ev.map(e => h('tr', null,
       h('td', { class: 'num', text: dow(e.data) + ' ' + dmy(e.data) }),
       h('td', { class: 'num', text: e.hora_brt ? e.hora_brt + ' / ' + ac(e.hora_brt) : '—' }),
-      h('td', { text: e.evento }),
+      h('td', { class: 'txt', text: e.evento }),
       h('td', null, e.peso ? h('span', { class: 'chip' + (e.peso === 'Alto' ? ' strong' : ''), text: e.peso }) : null))))));
 }
 function opsMiniTable(ops) {
@@ -580,6 +586,31 @@ function printsGallery(prints) {
     return fig;
   }));
 }
+/** Botão "🖼 n" da tabela do Diário: abre todos os prints da operação, grandes e um embaixo do outro (bom no celular). */
+function btnPrints(o) {
+  const n = (o.prints || []).length;
+  if (!n) return h('span', { class: 'muted', text: '—', title: 'Sem prints' });
+  return h('button', { class: 'btn sm', type: 'button', text: '🖼 ' + n, title: 'Ver os prints desta operação', 'aria-label': 'Ver ' + n + (n === 1 ? ' print' : ' prints') + ' desta operação',
+    onclick: e => { e.stopPropagation(); galeriaPrints(o); } });
+}
+function galeriaPrints(o) {
+  const box = h('div', { class: 'lb gal', role: 'dialog', 'aria-label': 'Prints da operação', tabindex: 0 });
+  const close = () => { box.remove(); document.removeEventListener('keydown', esc); };
+  const esc = e => { if (e.key === 'Escape' && !document.querySelector('.lb:not(.gal)')) close(); };
+  const titulo = dow(o.data) + ' ' + dmy(o.data) + ' · ' + o.ativo + ' ' + (o.direcao === 'VENDA' ? 'venda' : 'compra') + (o.hora_entrada ? ' · ' + o.hora_entrada : '');
+  const corpo = h('div', { class: 'gal-body' }, (o.prints || []).map(p => {
+    const img = h('img', { alt: p.legenda || 'print', loading: 'lazy' });
+    let url = p.arquivo;
+    img.addEventListener('error', () => { img.replaceWith(h('div', { class: 'miss', text: 'Imagem não encontrada: ' + p.arquivo })); });
+    img.addEventListener('click', () => lightbox(url));
+    printSrc(p.arquivo).then(u => { url = u || p.arquivo; img.src = url; });
+    return h('figure', null, img, p.legenda ? h('figcaption', { text: p.legenda }) : null);
+  }));
+  box.append(h('div', { class: 'gal-top' }, h('b', { text: 'Prints · ' + titulo }), h('button', { class: 'btn sm', type: 'button', text: 'Fechar ✕', onclick: close })), corpo);
+  box.addEventListener('click', e => { if (e.target === box) close(); });
+  document.addEventListener('keydown', esc);
+  document.body.append(box); box.focus();
+}
 /** Endereço para mostrar um print: no modo exemplo é o caminho direto; no resto, o store resolve (URL assinada / blob local). */
 function printSrc(arq) {
   if (state.exemplo || !window.DTStore) return Promise.resolve(arq);
@@ -625,20 +656,20 @@ function tabDiario() {
     ops.forEach(o => {
       const open = state.openOp === o.id;
       const tr = h('tr', Object.assign({ class: 'click' + (open ? ' open' : ''), tabindex: 0 }, F() ? {} : { 'aria-expanded': String(open) }),
-        h('td', { text: dow(o.data) + ' ' + dmy(o.data) }), h('td', { class: 'num', text: o.hora_entrada || '—' }), h('td', { text: o.ativo }),
-        h('td', { text: o.direcao === 'VENDA' ? '▼ Venda' : '▲ Compra' }), h('td', null, h('span', { class: 'chip', text: o.setup })),
+        h('td', { class: 'nw', text: dow(o.data) + ' ' + dmy(o.data) }), h('td', { class: 'nw' }, btnPrints(o)), h('td', { class: 'num', text: o.hora_entrada || '—' }), h('td', { class: 'nw', text: o.ativo }),
+        h('td', { class: 'nw', text: o.direcao === 'VENDA' ? '▼ Venda' : '▲ Compra' }), h('td', null, h('span', { class: 'chip', text: o.setup })),
         h('td', { class: 'num', text: o.preco_entrada != null ? nf(o.preco_entrada, o.ativo === 'WDO' ? 1 : 0) : '—' }),
         h('td', { class: 'num', text: o.stop_inicial != null ? nf(o.stop_inicial, o.ativo === 'WDO' ? 1 : 0) : '—' }),
         h('td', { class: 'num', text: o.preco_saida != null ? nf(o.preco_saida, o.ativo === 'WDO' ? 1 : 0) : '—' }),
         h('td', { class: 'num', text: nf(o.pontos, o.ativo === 'WDO' ? 1 : 0) }), h('td', { class: 'num' }, money(o.liquido)),
         h('td', { class: 'num', text: o.r != null ? sgn(o.r, 2) : '—' }));
       const tog = () => { if (F()) { F().op(o); return; } state.openOp = open ? null : o.id; render(); };
-      tr.addEventListener('click', tog); tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } });
+      tr.addEventListener('click', tog); tr.addEventListener('keydown', e => { if (e.target !== tr) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } });
       tb.append(tr);
-      if (open) tb.append(h('tr', null, h('td', { colspan: 10, style: 'background:var(--hover)' }, opDetail(o))));
+      if (open) tb.append(h('tr', null, h('td', { colspan: 12, style: 'background:var(--hover)' }, opDetail(o))));
     });
     card.append(h('div', { class: 'scroll' }, h('table', { class: 'tbl' },
-      h('thead', null, h('tr', null, ['Data', 'Hora', 'Ativo', 'Direção', 'Setup', 'Entrada', 'Stop', 'Saída', 'Pontos', 'Líquido', 'R'].map((x, i) => h('th', { class: [1, 5, 6, 7, 8, 9, 10].indexOf(i) >= 0 ? 'num' : '', text: x })))), tb)));
+      h('thead', null, h('tr', null, ['Data', 'Prints', 'Hora', 'Ativo', 'Direção', 'Setup', 'Entrada', 'Stop', 'Saída', 'Pontos', 'Líquido', 'R'].map((x, i) => h('th', { class: [2, 6, 7, 8, 9, 10, 11].indexOf(i) >= 0 ? 'num' : '', text: x })))), tb)));
   }
   root.append(card);
   const al = D.alertas.filter(a => inP(a.data) && !a.executado && (state.ativo === 'todos' || a.ativo === state.ativo) && (state.setup === 'todos' || a.setup === state.setup)).slice().reverse();
@@ -795,7 +826,7 @@ function tabGer() {
         h('td', null, !d.ops.length ? h('span', { class: 'muted', text: '—' }) : d.metaHit ? status('good', 'batida') : status('warn', sgn(d.posIR / d.capIni * 100, 1) + '%')),
         h('td', null, !d.ops.length ? h('span', { class: 'muted', text: '—' }) : d.violou ? status('crit', 'violou') : d.stopHit ? status('warn', 'atingido') : status('good', 'ok')),
         h('td', null, d.seguiu == null ? h('span', { class: 'muted', text: '—' }) : d.seguiu ? status('good', 'sim') : status('crit', 'não')),
-        h('td', { text: (d.dia && d.dia.notas) || '' })))))) : empty('Sem pregões neste mês ainda.'),
+        h('td', { class: 'txt', text: (d.dia && d.dia.notas) || '' })))))) : empty('Sem pregões neste mês ainda.'),
     h('div', { class: 'grid tiles', style: 'margin:14px 0 0' },
       tile('Lucro líquido do mês', mOps.length ? money(sm.liquido) : '—', mOps.length ? pct(sm.liquido / capIniM * 100, 2) + ' do capital do mês' : ''),
       tile('Acerto · payoff', mOps.length ? pct(sm.winRate, 0) + ' · ' + (sm.payoff == null ? '—' : nf(sm.payoff, 2)) : '—', mOps.length ? sm.wins + ' ganhos · ' + sm.losses + ' perdas' : ''),

@@ -48,6 +48,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .tbl th{font-weight:600;color:var(--ink2);text-align:left;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--base);white-space:nowrap}
 .tbl th.num{text-align:right}
 .tbl td{padding:7px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
+.tbl td.nw{white-space:nowrap}
+.tbl td.txt{min-width:260px;white-space:normal;overflow-wrap:break-word}
+.clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;cursor:pointer}
+.clip.open{display:block;-webkit-line-clamp:unset;line-clamp:unset}
 .tbl tr.click{cursor:pointer}
 .tbl tr.click:hover td{background:var(--hover)}
 .tbl tr.open td{background:var(--hover)}
@@ -84,6 +88,15 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 img,video{max-width:100%}
 .lb{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;z-index:100;padding:20px}
 .lb img{max-width:96vw;max-height:90vh;border-radius:8px}
+/* galeria de prints de uma operação (botão 🖼 do Diário): imagens grandes, uma embaixo da outra */
+.lb.gal{display:block;overflow:auto;padding:0;background:#0b0b0b;-webkit-overflow-scrolling:touch}
+.gal-top{position:sticky;top:0;z-index:1;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));background:#0b0b0b;color:#f0efec;font-size:14px;border-bottom:1px solid rgba(255,255,255,.12)}
+.gal-top b{min-width:0;overflow-wrap:anywhere}
+.gal-body{max-width:1100px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left));display:grid;gap:18px}
+.gal-body figure{margin:0}
+.gal-body img{display:block;width:100%;max-width:100%;height:auto;max-height:none;border-radius:8px;background:#1a1a19;cursor:zoom-in}
+.gal-body figcaption{color:#d8d7d1;font-size:13px;padding:6px 2px}
+.gal-body .miss{padding:24px 12px;text-align:center;color:#a8a79f;font-size:13px;word-break:break-all;border:1px dashed #555;border-radius:8px}
 .chartbox .tools{display:flex;gap:6px}
 .chartbox svg{display:block;width:100%;height:auto;overflow:visible}
 .chartbox svg text{font-family:inherit}

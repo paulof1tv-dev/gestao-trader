@@ -109,9 +109,9 @@ textarea.inp{min-height:84px;resize:vertical;line-height:1.45}
 .frow{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:8px;border:1px solid var(--grid);border-radius:10px;background:var(--surface)}
 .frow .lbl{flex:1 1 110px}
 .frow .rm{flex:none}
-.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
 .pitem{display:flex;flex-direction:column;gap:6px;min-width:0;padding:6px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
-.pitem img{display:block;width:100%;height:110px;object-fit:cover;border-radius:6px;background:var(--chip);cursor:zoom-in}
+.pitem img{display:block;width:100%;height:auto;aspect-ratio:16/10;max-height:280px;object-fit:contain;border-radius:6px;background:var(--chip);cursor:zoom-in}
 .pitem.del{opacity:.45}
 
 /* ---------- widgets ---------- */
