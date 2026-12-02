@@ -143,7 +143,7 @@
   var PX_VELA = 6;                                  // largura de cada vela de 5 min do pregão anterior
   var PX_MIN = 3;                                   // pixels por minuto na região de hoje (cresce quando a tela é larga)
   var GAP_SEP = 28;                                 // folga entre o fim do pregão anterior e o começo de hoje
-  var MARGEM = { t: 12, r: 96, b: 28, l: 8 };       // direita: coluna dos rótulos de preço
+  var MARGEM = { t: 12, r: 124, b: 28, l: 8 };      // direita: coluna dos rótulos de preço («174.695 gatilho +1»)
   var JANELA = { minimo: 630, maximo: 780, sobra: 20 };   // fim da região de hoje, em minutos do dia
   var DIST_LADO = 48;                               // passos mais próximos que isso (px) trocam o lado da etiqueta
 
@@ -237,8 +237,164 @@
     };
   }
 
+  /* ---------- tela ---------- */
+
+  var RODAPE = 'Hipótese de movimento para decidir, não previsão nem ordem. Os candles são do pregão anterior; o trajeto de hoje é projetado a partir do plano. Não é recomendação de investimento.';
+  // painel escuro fixo, como o gráfico do estudo: não muda com o tema do site
+  var COR = { fundo: '#0e1621', nivel: '#33465e', texto: '#d7dde6', suave: '#8b98ab', alta: '#26a69a', baixa: '#ef5350',
+    caminho: '#ffffff', comprado: '#2ebd85', vendido: '#f0616d', fora: '#a78bfa', crit: '#ff6b6b' };
+  var COR_ZONA = { ob_demanda: '#2ebd85', ob_oferta: '#f0616d', fvg: '#f5b73b', faixa: '#8b98ab' };
+  var NOME_TIPO = { varredura: 'varre', choch: 'ChoCh', bos: 'BOS', retorno: 'retorno', entrada: 'entrada', alvo: 'alvo', invalidacao: 'invalida', nota: '' };
+  var NOME_ZONA = { ob_demanda: 'OB', ob_oferta: 'OB', fvg: 'FVG', faixa: '' };
+  var NOME_TAG = { gatilho: 'gatilho', alvo: 'alvo', invalida: 'invalida', ref: 'ref.', faixa: 'faixa', pdh: 'PDH', pdl: 'PDL' };
+  var PRIORIDADE = ['gatilho', 'alvo', 'invalida', 'ref', 'pdh', 'pdl', 'faixa'];
+  var NOME_PESO = { principal: 'principal', alternativo: 'alternativo', improvavel: 'improvável' };
+
+  function etiquetas(tags) {
+    var ord = PRIORIDADE.filter(function (t) { return tags.indexOf(t) >= 0; });
+    return { curto: NOME_TAG[ord[0]] + (ord.length > 1 ? ' +' + (ord.length - 1) : ''), cheio: ord.map(function (t) { return NOME_TAG[t]; }).join(', ') };
+  }
+  function cortar(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+  /**
+   * Conteúdo do modal «📈 Gráfico» quando há base: abas Comprado/Vendido/Fora, selo da origem dos candles,
+   * o gráfico (SVG, rola na horizontal em tela estreita), o cartão da vista e o rodapé.
+   * Todo texto entra por textContent (h/sv), nunca por innerHTML. Devolve {el, redesenhar}.
+   */
+  function corpo(prep, norm, DT) {
+    var h = DT.h, sv = DT.sv, nf = DT.nf;
+    var ativa = prep.inicial, primeiro = true;
+    var abas = h('div', { class: 'proj-tabs', role: 'tablist', 'aria-label': 'Vista do plano' });
+    var seloEl = h('p', { class: 'proj-selo', 'data-origem': prep.base.origem, text: selo(prep.base) });
+    var area = h('div', { class: 'proj-scroll' });
+    var cartao = h('div', { class: 'proj-card' });
+    var el = h('div', { class: 'proj' }, abas, seloEl, area, cartao, h('p', { class: 'cen-note', text: RODAPE }));
+
+    function vistaAtiva() { return prep.vistas.filter(function (v) { return v.id === ativa; })[0] || prep.vistas[0]; }
+
+    function ativar(id, focar) {
+      ativa = id; montarAbas(); desenhar(true); montarCartao();
+      if (focar) { var b = abas.querySelector('[aria-selected="true"]'); if (b) b.focus(); }
+    }
+
+    function montarAbas() {
+      abas.replaceChildren.apply(abas, prep.vistas.map(function (v, i) {
+        var on = v.id === ativa, peso = v.cenario && v.cenario.peso ? NOME_PESO[v.cenario.peso] : '';
+        return h('button', { class: 'proj-tab', type: 'button', role: 'tab', 'aria-selected': on ? 'true' : 'false', tabindex: on ? '0' : '-1',
+          onclick: function () { ativar(v.id); },
+          onkeydown: function (e) {
+            var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+            if (!d) return;
+            e.preventDefault(); ativar(prep.vistas[(i + d + prep.vistas.length) % prep.vistas.length].id, true);
+          } },
+          h('span', { class: 'proj-glifo', 'data-vista': v.id, 'aria-hidden': 'true', text: v.glifo }),
+          h('span', { text: v.nome }),
+          peso ? h('span', { class: 'proj-peso', text: peso }) : null);
+      }));
+    }
+
+    function desenhar(rolar) {
+      var vista = vistaAtiva(), corVista = COR[vista.id];
+      var larg = Math.max(300, Math.round(area.clientWidth) || Math.min(960, (root.innerWidth || 600) - 28));
+      var alt = larg < 520 ? 340 : 440;
+      var g = geometria(prep, vista, { largura: larg, altura: alt });
+      var p = g.plot, L = g.larguraTotal;
+      var svg = sv('svg', { width: L, height: alt, viewBox: '0 0 ' + L + ' ' + alt, role: 'img',
+        'aria-label': 'Candles do pregão anterior e projeção de hoje na vista ' + vista.nome + '. Os detalhes estão no cartão abaixo.' });
+      svg.append(sv('rect', { x: 0, y: 0, width: L, height: alt, fill: COR.fundo }));
+
+      if (g.faixa) {                                  // faixa do plano (ex.: 09:00–09:30), só na região de hoje
+        svg.append(sv('rect', { x: g.faixa.x0, y: g.faixa.ya, width: g.faixa.x1 - g.faixa.x0, height: Math.max(1, g.faixa.yb - g.faixa.ya), fill: COR.fora, 'fill-opacity': 0.1 }));
+        if (g.faixa.rotulo) svg.append(sv('text', { x: g.faixa.x1 - 6, y: Math.max(p.y0 + 24, g.faixa.ya + 13), 'text-anchor': 'end', 'font-size': 10.5, fill: COR.suave, text: cortar(g.faixa.rotulo, 40) }));
+      }
+      g.zonas.forEach(function (z) {
+        var c = COR_ZONA[z.tipo], rot = z.texto || NOME_ZONA[z.tipo];
+        svg.append(sv('rect', { x: z.x0, y: z.ya, width: Math.max(2, z.x1 - z.x0), height: Math.max(2, z.yb - z.ya), fill: c, 'fill-opacity': 0.2, stroke: c, 'stroke-opacity': 0.7 }));
+        if (rot) svg.append(sv('text', { x: z.x0 + 4, y: z.ya + 11, 'font-size': 10, fill: c, text: cortar(rot, 18) }));
+      });
+
+      g.niveis.forEach(function (n) {                 // linhas de nível e rótulos de preço à direita
+        var ref = n.tags.indexOf('ref') >= 0, inv = n.tags.indexOf('invalida') >= 0, et = etiquetas(n.tags);
+        svg.append(sv('line', { x1: p.x0, x2: p.x1, y1: n.y, y2: n.y, stroke: inv ? COR.crit : COR.nivel, 'stroke-width': ref ? 1.25 : 1, 'stroke-dasharray': ref ? '6 4' : '2 4' }));
+        svg.append(sv('polyline', { points: p.x1 + ',' + n.y + ' ' + (p.x1 + 8) + ',' + n.yRot, fill: 'none', stroke: COR.nivel, 'stroke-width': 1 }));
+        svg.append(sv('text', { x: p.x1 + 12, y: n.yRot + 4, 'font-size': 11, fill: COR.texto },
+          sv('title', { text: nf(n.preco, 0) + ' · ' + et.cheio }),
+          sv('tspan', { 'font-weight': 600, text: nf(n.preco, 0) }),
+          sv('tspan', { dx: 5, fill: COR.suave, text: et.curto })));
+      });
+
+      prep.base.velas.forEach(function (v, i) {       // candles do pregão anterior
+        var d = g.velas[i], c = d.alta ? COR.alta : COR.baixa;
+        svg.append(sv('line', { x1: d.x, x2: d.x, y1: d.yh, y2: d.yl, stroke: c, 'stroke-width': 1 }));
+        svg.append(sv('rect', { x: d.x - d.w / 2, y: Math.min(d.yo, d.yc), width: d.w, height: Math.max(1, Math.abs(d.yo - d.yc)), fill: c }));
+      });
+
+      var dd = prep.base.data.split('-');             // separador entre o pregão anterior e hoje
+      svg.append(sv('line', { x1: g.sepX, x2: g.sepX, y1: p.y0, y2: p.y1, stroke: COR.suave, 'stroke-width': 1, 'stroke-dasharray': '4 4' }));
+      svg.append(sv('text', { x: g.sepX - 6, y: p.y0 + 10, 'text-anchor': 'end', 'font-size': 10.5, fill: COR.suave, text: 'pregão ' + dd[2] + '/' + dd[1] }));
+      svg.append(sv('text', { x: g.sepX + 6, y: p.y0 + 10, 'font-size': 10.5, fill: COR.suave, text: 'hoje' }));
+
+      if (vista.id === 'fora' && g.faixa) {           // «Fora»: o preço fica na faixa; rompeu, vale outra vista
+        var meio = (g.faixa.ya + g.faixa.yb) / 2, cx = (g.faixa.x0 + g.faixa.x1) / 2;
+        svg.append(sv('text', { x: cx, y: meio + 4, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 650, fill: COR.fora, text: '◆ consolidação: fora' }));
+        svg.append(sv('text', { x: cx, y: Math.max(p.y0 + 24, g.faixa.ya - 6), 'text-anchor': 'middle', 'font-size': 11, fill: COR.comprado, text: '▲ rompe acima: vista Comprado' }));
+        svg.append(sv('text', { x: cx, y: Math.min(p.y1 - 4, g.faixa.yb + 14), 'text-anchor': 'middle', 'font-size': 11, fill: COR.vendido, text: '▼ rompe abaixo: vista Vendido' }));
+      }
+
+      if (g.caminho.length > 1) {
+        svg.append(sv('polyline', { points: g.caminho.map(function (q) { return q.x + ',' + q.y; }).join(' '), fill: 'none', stroke: COR.caminho, 'stroke-width': 2, 'stroke-dasharray': '6 4', 'stroke-linejoin': 'round' }));
+      }
+      g.passos.forEach(function (s) {                 // marcos da projeção, numerados
+        var c = s.tipo === 'entrada' || s.tipo === 'alvo' ? corVista : s.tipo === 'invalidacao' ? COR.crit : COR.texto;
+        var nome = s.tipo === 'nota' ? cortar(s.texto, 18) : NOME_TIPO[s.tipo];
+        if (s.tipo === 'entrada') nome = vista.glifo + ' ' + nome;
+        svg.append(sv('g', null,
+          sv('title', { text: hhmm(s.t) + ' · ' + nf(s.preco, 0) + (s.texto ? ' · ' + s.texto : '') }),
+          sv('circle', { cx: s.x, cy: s.y, r: 9, fill: COR.fundo, stroke: c, 'stroke-width': 2 }),
+          sv('text', { x: s.x, y: s.y + 3.7, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: c, text: String(s.n) }),
+          nome ? sv('text', { x: s.x, y: s.lado === 'cima' ? s.y - 15 : s.y + 24, 'text-anchor': 'middle', 'font-size': 10.5, fill: c, text: nome }) : null));
+      });
+
+      area.replaceChildren(svg);
+      if (rolar || primeiro) area.scrollLeft = Math.max(0, g.sepX - area.clientWidth * 0.4);   // encontro dos dois lados à vista
+      primeiro = false;
+    }
+
+    function secao(titulo, conteudo) { return conteudo ? h('div', null, h('h4', { text: titulo }), conteudo) : null; }
+
+    function montarCartao() {
+      var v = vistaAtiva(), c = v.cenario;
+      if (!c) {                                       // «Fora» só com a faixa do plano
+        var f = prep.faixa;
+        cartao.replaceChildren(h('section', { class: 'cen-card' },
+          h('div', { class: 'cen-card-hd' }, h('span', { class: 'cen-dot', style: 'background:' + COR.fora, 'aria-hidden': 'true' }), h('b', { text: 'Fora' })),
+          h('div', { class: 'cen-card-bd' },
+            h('p', { text: 'Fica fora enquanto o preço consolidar entre ' + nf(f.de, 0) + ' e ' + nf(f.ate, 0) + '. Rompeu acima, veja a vista Comprado; rompeu abaixo, a Vendido.' }))));
+        return;
+      }
+      var alvos = c.alvos.length ? h('ol', null, c.alvos.map(function (a) { return h('li', { text: nf(a.preco, 0) + (a.rotulo ? ' · ' + a.rotulo : '') }); })) : null;
+      var inv = c.invalida ? h('p', { text: (c.invalida.preco !== null ? nf(c.invalida.preco, 0) + (c.invalida.texto ? ' · ' : '') : '') + c.invalida.texto }) : null;
+      var passos = v.projecao && v.projecao.passos.length
+        ? h('ol', null, v.projecao.passos.map(function (s) { return h('li', { text: hhmm(s.t) + ' · ' + nf(s.preco, 0) + ' · ' + (s.texto || NOME_TIPO[s.tipo] || 'nota') }); })) : null;
+      cartao.replaceChildren(h('section', { class: 'cen-card' },
+        h('div', { class: 'cen-card-hd' },
+          h('span', { class: 'cen-dot', style: 'background:' + COR[v.id], 'aria-hidden': 'true' }),
+          h('b', { text: c.nome }),
+          c.peso ? h('span', { class: 'tag cen-peso', text: NOME_PESO[c.peso] }) : null),
+        h('div', { class: 'cen-card-bd' },
+          secao('O que precisa acontecer', c.condicao || c.nivelCondicao !== null ? h('p', { text: [c.condicao, c.nivelCondicao !== null ? 'Nível: ' + nf(c.nivelCondicao, 0) : ''].filter(Boolean).join(' · ') }) : null),
+          secao('Entrada', c.entrada ? h('p', { text: c.entrada }) : null),
+          secao('Passo a passo de hoje', passos),
+          secao('Alvos', alvos),
+          secao('Invalida se', inv))));
+    }
+
+    montarAbas(); montarCartao();
+    return { el: el, redesenhar: function () { desenhar(false); } };
+  }
+
   return {
-    normalizarBase: normalizarBase, normalizarProjecao: normalizarProjecao, preparar: preparar, selo: selo, geometria: geometria,
+    normalizarBase: normalizarBase, normalizarProjecao: normalizarProjecao, preparar: preparar, selo: selo, geometria: geometria, corpo: corpo,
     MIN_ABERTURA: MIN_ABERTURA, MIN_FECHAMENTO: MIN_FECHAMENTO,
     PX_VELA: PX_VELA, PX_MIN: PX_MIN, GAP_SEP: GAP_SEP, MARGEM: MARGEM, JANELA: JANELA
   };

@@ -8,7 +8,7 @@
    ============================================================ */
 'use strict';
 
-var VERSAO = 'dt-v5';
+var VERSAO = 'dt-v6';
 var CACHE = 'diario-b3-' + VERSAO;
 var CDN_OK = ['cdn.jsdelivr.net'];      // biblioteca do Supabase (stale-while-revalidate)
 var TIMEOUT_REDE = 4000;                // ms antes de cair para a cópia guardada
@@ -24,6 +24,7 @@ var CASCA = [
   'js/store.js',
   'js/app.js',
   'js/cenarios.js',
+  'js/projecao.js',
   'js/estudos.js',
   'js/forms.js',
   'js/main.js',

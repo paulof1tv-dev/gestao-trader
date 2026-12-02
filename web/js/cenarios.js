@@ -178,9 +178,12 @@
     var titulo = ['Cenários', quando, norm.ativo].filter(Boolean).join(' · ');
     var area = h('div', { class: 'cen-chart' });
     var cartoes = h('div', { class: 'cen-cards' });
+    // com os candles do pregão anterior (cenarios.base), a tela é a de projecao.js; sem eles, o esquema de raias abaixo
+    var proj = root.DTProjecao ? root.DTProjecao.preparar(norm) : null;
+    var projTela = proj ? root.DTProjecao.corpo(proj, norm, DT) : null;
     var box = h('div', { class: 'lb cen', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo, tabindex: 0 },
       h('div', { class: 'cen-top' }, h('b', { text: titulo }), h('button', { class: 'btn sm', type: 'button', text: 'Fechar ✕', onclick: fechar })),
-      h('div', { class: 'cen-body' }, area, cartoes, h('p', { class: 'cen-note', text: RODAPE })));
+      h('div', { class: 'cen-body' }, projTela ? projTela.el : [area, cartoes, h('p', { class: 'cen-note', text: RODAPE })]));
 
     function alternar(id) { sel = sel === id ? null : id; desenhar(); montarCartoes(); }
 
@@ -268,7 +271,7 @@
     }
 
     var espera = null;
-    function aoRedimensionar() { root.clearTimeout(espera); espera = root.setTimeout(desenhar, 120); }
+    function aoRedimensionar() { root.clearTimeout(espera); espera = root.setTimeout(projTela ? projTela.redesenhar : desenhar, 120); }
     function esc(e) { if (e.key === 'Escape') fechar(); }
     function fechar() {
       box.remove();
@@ -280,7 +283,7 @@
     doc.addEventListener('keydown', esc);
     root.addEventListener('resize', aoRedimensionar);
     doc.body.append(box);
-    desenhar(); montarCartoes();
+    if (projTela) projTela.redesenhar(); else { desenhar(); montarCartoes(); }
     box.focus();
   }
 

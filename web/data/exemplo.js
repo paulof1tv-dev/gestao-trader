@@ -432,12 +432,39 @@ window.DIARIO_EX = {
     "ativo": "WIN",
     "referencia": 142100,
     "faixa": { "de": 141800, "ate": 142400, "rotulo": "faixa de abertura (exemplo)" },
+    "base": {   /* FICTÍCIO: candles de 5 min do pregão anterior, gerados por conta (09:00–18:25), sem relação com mercado real */
+     "data": "2026-09-21", "ativo": "WIN", "origem": "estudo",
+     "m5": (function () {
+      var velas = [], ant = 141700, N = 113;
+      for (var i = 0; i <= N; i++) {
+       var c = Math.round(141700 + 400 * (i / N) + 700 * Math.sin(i / 7) * (1 - i / N));   // termina em 142.100, a referência do dia
+       var o = ant;
+       velas.push([540 + 5 * i, o, Math.max(o, c) + 25 + Math.round(Math.abs(Math.sin(i * 1.7)) * 30), Math.min(o, c) - 25 - Math.round(Math.abs(Math.cos(i * 1.3)) * 30), c]);
+       ant = c;
+      }
+      return velas;
+     })()
+    },
     "lista": [
      {
       "id": "alta", "nome": "Alta", "direcao": "alta", "peso": "principal",
       "condicao": "2 fechamentos 5min acima de 142.400 sem retorno",
       "nivel_condicao": 142400,
       "entrada": "S2 no retorno ao topo da faixa (exemplo)",
+      "projecao": {
+       "passos": [
+        { "t": 550, "preco": 142000, "tipo": "varredura", "texto": "varre 142.000 e devolve" },
+        { "t": 565, "preco": 142250, "tipo": "choch", "texto": "ChoCh no 5min" },
+        { "t": 580, "preco": 142450, "tipo": "bos", "texto": "fecha acima de 142.400" },
+        { "t": 595, "preco": 142340, "tipo": "retorno", "texto": "retorno ao OB" },
+        { "t": 600, "preco": 142370, "tipo": "entrada", "texto": "S2 no OB" },
+        { "t": 660, "preco": 143200, "tipo": "alvo", "texto": "alvo 1" }
+       ],
+       "zonas": [
+        { "t1": 585, "t2": 615, "de": 142300, "ate": 142400, "tipo": "ob_demanda", "texto": "OB" },
+        { "t1": 570, "t2": 590, "de": 142400, "ate": 142480, "tipo": "fvg", "texto": "FVG" }
+       ]
+      },
       "alvos": [{ "preco": 143200, "rotulo": "+800 pts · R$ 160" }, { "preco": 144500, "rotulo": "+2.100 pts · R$ 420" }],
       "invalida": { "preco": 141800, "texto": "fechamento 5min abaixo de 141.800" }
      },
@@ -446,6 +473,19 @@ window.DIARIO_EX = {
       "condicao": "2 fechamentos 5min abaixo de 141.800 sem recuperar",
       "nivel_condicao": 141800,
       "entrada": "S1 se varrer o fundo e devolver (exemplo)",
+      "projecao": {
+       "passos": [
+        { "t": 550, "preco": 142400, "tipo": "varredura", "texto": "varre 142.400 e devolve" },
+        { "t": 565, "preco": 142000, "tipo": "choch", "texto": "ChoCh no 5min" },
+        { "t": 580, "preco": 141750, "tipo": "bos", "texto": "fecha abaixo de 141.800" },
+        { "t": 595, "preco": 141890, "tipo": "retorno", "texto": "retorno ao OB" },
+        { "t": 600, "preco": 141860, "tipo": "entrada", "texto": "S1 no retorno" },
+        { "t": 660, "preco": 141000, "tipo": "alvo", "texto": "alvo 1" }
+       ],
+       "zonas": [
+        { "t1": 585, "t2": 615, "de": 141850, "ate": 141950, "tipo": "ob_oferta", "texto": "OB" }
+       ]
+      },
       "alvos": [{ "preco": 141000, "rotulo": "−800 pts · R$ 160" }, { "preco": 139800, "rotulo": "−2.000 pts · R$ 400" }],
       "invalida": { "preco": 142400, "texto": "fechamento 5min acima de 142.400" }
      },

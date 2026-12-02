@@ -127,7 +127,7 @@ Esperado: tudo passa (62 antigos mais os novos), sem aviso.
   - `caminho [{x,y}]` (vazio sem passos; senão sai de `(xHoje(540), y(referencia))`, se houver referência, e passa pelos passos);
   - `passos [{n, t, preco, tipo, texto, x, y, lado}]` com `lado` `'cima'|'baixo'`;
   - `zonas [{x0,x1,ya,yb,tipo,texto}]`.
-- Constantes exportadas: `P.PX_VELA = 6`, `P.PX_MIN = 3`, `P.GAP_SEP = 28`, `P.MARGEM = {t:12, r:96, b:28, l:8}`, `P.JANELA = {minimo:630, maximo:780, sobra:20}`.
+- Constantes exportadas: `P.PX_VELA = 6`, `P.PX_MIN = 3`, `P.GAP_SEP = 28`, `P.MARGEM = {t:12, r:124, b:28, l:8}` (era 96; o rótulo «174.695 gatilho +1» não cabia), `P.JANELA = {minimo:630, maximo:780, sobra:20}`.
 
 Regras da geometria (o corpo é do executor):
 - `fimHoje = clamp(ultimo t entre passos e t2 das zonas + JANELA.sobra, JANELA.minimo, JANELA.maximo)`; sem projeção, `JANELA.minimo`.
