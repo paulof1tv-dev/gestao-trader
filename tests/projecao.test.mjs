@@ -116,3 +116,88 @@ test('selo descreve a origem dos candles', () => {
   const neg = P.normalizarBase(Object.assign({}, BASE, { origem: 'ibovespa', deslocamento: -350 }));
   assert.ok(P.selo(neg).includes('−350 pts'), P.selo(neg));
 });
+
+/* ---------- geometria ---------- */
+
+const FAIXA = { de: 174100, ate: 174695, rotulo: 'faixa' };
+const ALTA = cen('alta', 'alta', 'principal', { projecao: { passos: [passo(550, 174700), passo(560, 174100, 'varredura'), passo(600, 174800, 'entrada')] } });
+const geo = (lista, extra, o) => {
+  const p = prep(lista, Object.assign({ faixa: FAIXA }, extra));
+  return { p, g: P.geometria(p, p.vistas[0], o || { largura: 900, altura: 420 }) };
+};
+const todosFinitos = (x) => {
+  if (typeof x === 'number') return isFinite(x);
+  if (x && typeof x === 'object') return Object.values(x).every(todosFinitos);
+  return true;
+};
+
+test('geometria põe os candles à esquerda do separador, em ordem, e a alta sobe', () => {
+  const { p, g } = geo([ALTA]);
+  assert.equal(g.velas.length, 84);
+  for (let i = 1; i < g.velas.length; i++) assert.ok(g.velas[i].x > g.velas[i - 1].x);
+  assert.ok(g.velas[83].x < g.sepX);
+  assert.ok(g.xHoje(540) > g.sepX);
+  g.velas.forEach((v, i) => {
+    assert.ok(v.yh <= Math.min(v.yo, v.yc) && v.yl >= Math.max(v.yo, v.yc), 'pavio fora do corpo na vela ' + i);
+    assert.equal(v.alta, p.base.velas[i].c >= p.base.velas[i].o);
+  });
+});
+
+test('geometria com alvo muito longe não gera NaN e cabe na área', () => {
+  const { g } = geo([cen('a', 'alta', 'principal', { alvos: [{ preco: 190000 }] })]);
+  assert.ok(todosFinitos(g));
+  assert.ok(g.y(190000) >= g.plot.y0);
+  g.velas.forEach((v) => assert.ok(v.yl <= g.plot.y1));
+});
+
+test('geometria com tudo no mesmo preço não divide por zero', () => {
+  const base = { data: '2026-12-01', ativo: 'WIN', origem: 'estudo', m5: Array.from({ length: 10 }, (_, i) => [600 + i * 5, 100, 100, 100, 100]) };
+  const { g } = geo([cen('a', 'alta', null, { nivel_condicao: 100, alvos: [] })], { base, referencia: null, faixa: null });
+  assert.ok(todosFinitos(g));
+});
+
+test('janela de hoje cresce com os passos e respeita os limites', () => {
+  const com = (t) => geo([cen('a', 'alta', null, { projecao: { passos: [passo(560, 174100), passo(t, 174200)] } })]).g.fimHoje;
+  assert.equal(geo([cen('a', 'alta')]).g.fimHoje, 630);
+  assert.equal(com(700), 720);
+  assert.equal(com(780), 780);
+});
+
+test('largura natural vira rolagem e largura grande estica o lado de hoje', () => {
+  assert.ok(geo([ALTA], null, { largura: 300, altura: 420 }).g.larguraTotal > 300);
+  const g = geo([ALTA], null, { largura: 1600, altura: 420 }).g;
+  assert.equal(g.larguraTotal, 1600);
+  assert.ok(g.xHoje(630) - g.xHoje(540) > 90 * P.PX_MIN);
+});
+
+test('níveis trazem PDH, PDL e referência, com rótulos afastados', () => {
+  const { p, g } = geo([ALTA]);
+  const tags = (t) => g.niveis.filter((n) => n.tags.includes(t));
+  assert.equal(tags('pdh')[0].preco, Math.max(...p.base.velas.map((v) => v.h)));
+  assert.equal(tags('pdl')[0].preco, Math.min(...p.base.velas.map((v) => v.l)));
+  assert.equal(tags('ref')[0].preco, 174700);
+  const gap = Math.min(C.GAP_ROTULO, (g.plot.y1 - g.plot.y0) / (g.niveis.length - 1));
+  for (let i = 1; i < g.niveis.length; i++) assert.ok(g.niveis[i].yRot - g.niveis[i - 1].yRot >= gap - 1e-9);
+});
+
+test('passos próximos trocam de lado e o caminho sai da referência', () => {
+  const { g } = geo([cen('a', 'alta', null, { projecao: { passos: [passo(550, 174700), passo(555, 174600), passo(600, 174800)] } })]);
+  assert.equal(g.passos[0].lado, 'cima');
+  assert.equal(g.passos[1].lado, 'baixo');
+  assert.equal(g.passos[2].lado, 'cima');
+  assert.equal(g.caminho[0].x, g.xHoje(540));
+  assert.equal(g.caminho.length, 1 + g.passos.length);
+  assert.deepEqual(g.passos.map((s) => s.n), [1, 2, 3]);
+});
+
+test('vista sem projeção só tem níveis', () => {
+  const { g } = geo([cen('a', 'alta')]);
+  assert.deepEqual([g.passos, g.zonas, g.caminho], [[], [], []]);
+  assert.ok(g.niveis.some((n) => n.tags.includes('gatilho')) && g.niveis.some((n) => n.tags.includes('alvo')));
+});
+
+test('zona vira retângulo ordenado', () => {
+  const { g } = geo([cen('a', 'alta', null, { projecao: { zonas: [{ t1: 600, t2: 550, de: 174300, ate: 174100, tipo: 'fvg' }] } })]);
+  assert.equal(g.zonas.length, 1);
+  assert.ok(g.zonas[0].x0 <= g.zonas[0].x1 && g.zonas[0].ya <= g.zonas[0].yb);
+});

@@ -138,8 +138,108 @@
     return partes.join(' · ');
   }
 
+  /* ---------- núcleo puro: geometria ---------- */
+
+  var PX_VELA = 6;                                  // largura de cada vela de 5 min do pregão anterior
+  var PX_MIN = 3;                                   // pixels por minuto na região de hoje (cresce quando a tela é larga)
+  var GAP_SEP = 28;                                 // folga entre o fim do pregão anterior e o começo de hoje
+  var MARGEM = { t: 12, r: 96, b: 28, l: 8 };       // direita: coluna dos rótulos de preço
+  var JANELA = { minimo: 630, maximo: 780, sobra: 20 };   // fim da região de hoje, em minutos do dia
+  var DIST_LADO = 48;                               // passos mais próximos que isso (px) trocam o lado da etiqueta
+
+  /** Cenários.js, achado só na hora de usar: em Node por require, no navegador por window. */
+  function cenarios() {
+    return typeof module === 'object' && module.exports ? require('./cenarios.js') : root.DTCenarios;
+  }
+
+  /**
+   * Posições (x, y) de tudo que o gráfico desenha para uma vista, à escala de preço.
+   * o = {largura, altura}: a largura é a da área visível; se os candles não couberem, larguraTotal é maior (a tela rola).
+   */
+  function geometria(prep, vista, o) {
+    var C = cenarios(), M = MARGEM, velas = prep.base.velas, n = velas.length;
+    var proj = vista.projecao, cv = vista.cenario;
+
+    var ultimo = 0;
+    if (proj) {
+      proj.passos.forEach(function (p) { ultimo = Math.max(ultimo, p.t); });
+      proj.zonas.forEach(function (z) { ultimo = Math.max(ultimo, z.t2); });
+    }
+    var fimHoje = ultimo ? Math.min(JANELA.maximo, Math.max(JANELA.minimo, ultimo + JANELA.sobra)) : JANELA.minimo;
+
+    var ant = n * PX_VELA;
+    var natural = M.l + ant + GAP_SEP + (fimHoje - MIN_ABERTURA) * PX_MIN + M.r;
+    var larguraTotal = Math.max(o.largura, natural);
+    var pxMin = (larguraTotal - M.l - M.r - ant - GAP_SEP) / (fimHoje - MIN_ABERTURA);
+    var plot = { x0: M.l, x1: larguraTotal - M.r, y0: M.t, y1: o.altura - M.b };
+    var sepX = M.l + ant + GAP_SEP / 2;
+    function xHoje(t) { return M.l + ant + GAP_SEP + (t - MIN_ABERTURA) * pxMin; }
+
+    // níveis (preço -> etiquetas); o mesmo preço junta as etiquetas
+    var mapa = {};
+    function marca(preco, tag) {
+      if (preco === null || preco === undefined) return;
+      var e = mapa[preco] || (mapa[preco] = { preco: preco, tags: [] });
+      if (e.tags.indexOf(tag) < 0) e.tags.push(tag);
+    }
+    var pdh = -Infinity, pdl = Infinity;
+    velas.forEach(function (v) { pdh = Math.max(pdh, v.h); pdl = Math.min(pdl, v.l); });
+    marca(pdh, 'pdh'); marca(pdl, 'pdl'); marca(prep.referencia, 'ref');
+    if (prep.faixa) { marca(prep.faixa.de, 'faixa'); marca(prep.faixa.ate, 'faixa'); }
+    if (cv) {
+      marca(cv.nivelCondicao, 'gatilho');
+      cv.alvos.forEach(function (a) { marca(a.preco, 'alvo'); });
+      if (cv.invalida) marca(cv.invalida.preco, 'invalida');
+    }
+    var precos = Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) { return b.preco - a.preco; });
+
+    // eixo de preço: cabem os candles, os níveis e tudo o que a projeção toca
+    var hi = pdh, lo = pdl;
+    function cabe(p) { if (p !== null && p !== undefined) { hi = Math.max(hi, p); lo = Math.min(lo, p); } }
+    precos.forEach(function (p) { cabe(p.preco); });
+    if (proj) {
+      proj.passos.forEach(function (p) { cabe(p.preco); });
+      proj.zonas.forEach(function (z) { cabe(z.de); cabe(z.ate); });
+    }
+    var folga = hi === lo ? 50 : (hi - lo) * 0.04;
+    hi += folga; lo -= folga;
+    function y(preco) { return plot.y0 + (hi - preco) / (hi - lo) * (plot.y1 - plot.y0); }
+
+    var ys = precos.map(function (p) { return y(p.preco); });
+    var yRot = C.espalhar(ys, C.GAP_ROTULO, plot.y0, plot.y1);
+    var niveis = precos.map(function (p, i) { return { preco: p.preco, y: ys[i], yRot: yRot[i], tags: p.tags }; });
+
+    var larguraVela = Math.max(2, PX_VELA - 2);
+    var desenhoVelas = velas.map(function (v, i) {
+      return { x: M.l + i * PX_VELA + PX_VELA / 2, w: larguraVela, yo: y(v.o), yc: y(v.c), yh: y(v.h), yl: y(v.l), alta: v.c >= v.o };
+    });
+
+    var passos = [], anterior = null;
+    (proj ? proj.passos : []).forEach(function (p, i) {
+      var x = xHoje(p.t), lado = anterior && x - anterior.x < DIST_LADO ? (anterior.lado === 'cima' ? 'baixo' : 'cima') : 'cima';
+      anterior = { n: i + 1, t: p.t, preco: p.preco, tipo: p.tipo, texto: p.texto, x: x, y: y(p.preco), lado: lado };
+      passos.push(anterior);
+    });
+    var caminho = [];
+    if (passos.length) {
+      if (prep.referencia !== null && prep.referencia !== undefined) caminho.push({ x: xHoje(MIN_ABERTURA), y: y(prep.referencia) });
+      passos.forEach(function (p) { caminho.push({ x: p.x, y: p.y }); });
+    }
+
+    return {
+      larguraTotal: larguraTotal, altura: o.altura, plot: plot, y: y, xHoje: xHoje, sepX: sepX, fimHoje: fimHoje,
+      velas: desenhoVelas, niveis: niveis,
+      faixa: prep.faixa ? { x0: xHoje(MIN_ABERTURA), x1: plot.x1, ya: y(prep.faixa.ate), yb: y(prep.faixa.de), rotulo: prep.faixa.rotulo } : null,
+      caminho: caminho, passos: passos,
+      zonas: (proj ? proj.zonas : []).map(function (z) {
+        return { x0: xHoje(z.t1), x1: xHoje(z.t2), ya: y(z.ate), yb: y(z.de), tipo: z.tipo, texto: z.texto };
+      })
+    };
+  }
+
   return {
-    normalizarBase: normalizarBase, normalizarProjecao: normalizarProjecao, preparar: preparar, selo: selo,
-    MIN_ABERTURA: MIN_ABERTURA, MIN_FECHAMENTO: MIN_FECHAMENTO
+    normalizarBase: normalizarBase, normalizarProjecao: normalizarProjecao, preparar: preparar, selo: selo, geometria: geometria,
+    MIN_ABERTURA: MIN_ABERTURA, MIN_FECHAMENTO: MIN_FECHAMENTO,
+    PX_VELA: PX_VELA, PX_MIN: PX_MIN, GAP_SEP: GAP_SEP, MARGEM: MARGEM, JANELA: JANELA
   };
 });
