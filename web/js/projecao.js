@@ -131,8 +131,10 @@
       partes.push('candles do estudo');
     } else {
       var a = 'aproximado: Ibovespa, ' + (base.deslocamento < 0 ? '−' : '+') + milhar(base.deslocamento) + ' pts';
-      var primeira = base.velas[0].t;
-      if (primeira > MIN_ABERTURA) a += ', sem ' + hhmm(MIN_ABERTURA) + '–' + hhmm(primeira);
+      var primeira = base.velas[0].t, fim = base.velas[base.velas.length - 1].t + 5, lacunas = [];
+      if (primeira > MIN_ABERTURA) lacunas.push(hhmm(MIN_ABERTURA) + '–' + hhmm(primeira));     // o Ibovespa abre às 10:00, o WIN às 09:00
+      if (fim < MIN_FECHAMENTO - 30) lacunas.push(hhmm(fim) + '–' + hhmm(MIN_FECHAMENTO));      // e fecha antes (o WIN vai até 18:25)
+      if (lacunas.length) a += ', sem ' + lacunas.join(' e ');
       partes.push(a);
     }
     return partes.join(' · ');

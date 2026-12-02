@@ -112,7 +112,9 @@ test('selo descreve a origem dos candles', () => {
   const estudo = P.normalizarBase(BASE);
   assert.equal(P.selo(estudo), 'WIN · pregão 01/12 · candles do estudo');
   const ibov = P.normalizarBase(Object.assign({}, BASE, { origem: 'ibovespa', deslocamento: 1402 }));
-  assert.ok(P.selo(ibov).includes('aproximado: Ibovespa, +1.402 pts, sem 09:00–10:00'), P.selo(ibov));
+  assert.ok(P.selo(ibov).includes('aproximado: Ibovespa, +1.402 pts, sem 09:00–10:00 e 17:00–18:25'), P.selo(ibov));
+  const cheia = P.normalizarBase(Object.assign({}, BASE, { origem: 'ibovespa', deslocamento: 5, m5: velas(114, 540) }));
+  assert.ok(P.selo(cheia).endsWith('aproximado: Ibovespa, +5 pts'), P.selo(cheia));   // base que cobre o pregão inteiro não ganha aviso de lacuna
   const neg = P.normalizarBase(Object.assign({}, BASE, { origem: 'ibovespa', deslocamento: -350 }));
   assert.ok(P.selo(neg).includes('−350 pts'), P.selo(neg));
 });
