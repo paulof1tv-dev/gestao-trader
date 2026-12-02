@@ -489,6 +489,13 @@ function opsMiniTable(ops) {
     ops.map(o => [o.hora_entrada || '—', o.ativo, o.direcao === 'VENDA' ? '▼ Venda' : '▲ Compra', o.setup, nf(o.pontos, o.ativo === 'WDO' ? 1 : 0), money(o.liquido)]), [4, 5]);
 }
 
+/** Plano do dia em texto, com o botão «📈 Gráfico» dos cenários quando o dia tem (cenarios.js). Sem texto e sem cenários: nada. */
+function planoBloco(titulo, dia, style) {
+  const btn = dia && window.DTCenarios ? DTCenarios.botao(dia) : null;
+  if (!dia || (!dia.plano && !btn)) return null;
+  return h('div', { style: style || null }, h('div', { class: 'hd cen-hd' }, h('h3', { text: titulo }), btn), dia.plano ? md(dia.plano) : null);
+}
+
 function tabHoje() {
   const root = h('div');
   const nA = nowIn('America/Rio_Branco'), nB = nowIn('America/Sao_Paulo'), ms = marketStatus();
@@ -508,7 +515,7 @@ function tabHoje() {
   else if (ratio >= 0.5) { rk = 'warn'; rl = 'Metade do stop diário usada'; }
   root.append(h('div', { class: 'grid g2' },
     h('section', { class: 'card' }, h('div', { class: 'hd' }, h('h2', { text: 'Viés do dia' }), ed(dia ? 'Editar dia' : 'Registrar dia', f => f.dia(dia || { data: useDate }))), h('div', { style: 'margin-top:8px' }, viesBox(dia)),
-      dia && dia.plano ? h('div', { style: 'margin-top:10px' }, h('h3', { text: 'Plano' }), md(dia.plano)) : null,
+      planoBloco('Plano', dia, 'margin-top:10px'),
       dia && dia.resumo_pre ? h('div', null, h('h3', { text: 'Resumo da pré-abertura' }), md(dia.resumo_pre)) : null),
     h('section', { class: 'card' }, h('h2', { text: 'Risco do dia' }),
       h('p', { class: 'note', text: 'Capital ' + brl(cap) + ' · limite de perda diário ' + brl(lim) + ' (' + nf(D.cfg.stop_diario_pct, 1) + '%) · risco por operação ' + brl(capIni * D.cfg.risco_por_op_pct / 100) + ' (' + nf(D.cfg.risco_por_op_pct, 1) + '%)' }),
@@ -557,7 +564,7 @@ function tabPre() {
     h('div', { class: 'acts' }, ed('Editar', f => f.dia(cur)), ed('＋ Novo dia', f => f.dia(null)))),
     h('div', { style: 'margin:10px 0' }, viesBox(cur)),
     cur.resultado_vies ? h('p', null, h('b', { text: 'Resultado do viés: ' }), cur.resultado_vies) : null,
-    cur.plano ? h('div', null, h('h3', { text: 'Plano do dia' }), md(cur.plano)) : null,
+    planoBloco('Plano do dia', cur),
     cur.pre_texto ? h('div', null, h('h3', { text: 'Relatório' }), md(cur.pre_texto)) : (cur.resumo_pre ? h('div', null, h('h3', { text: 'Resumo' }), md(cur.resumo_pre)) : null),
     cur.eventos && cur.eventos.length ? h('div', null, h('h3', { text: 'Eventos do dia' }), simpleTable(['BRT / AC', 'Evento', 'Peso'], cur.eventos.map(e => [e.hora_brt + ' / ' + ac(e.hora_brt), e.evento, e.peso || '']))) : null,
     cur.zonas && cur.zonas.length ? h('div', null, h('h3', { text: 'Zonas do dia' }), zonasTable(cur.zonas)) : null,

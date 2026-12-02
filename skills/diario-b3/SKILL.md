@@ -95,7 +95,7 @@ Mostre o que ficou gravado (o app já calculou pontos e R) e avise: "Confira na 
 
 ## O que é compartilhado
 
-Escrever aqui muda para **as duas contas** (fica no histórico, com seu nome e a hora): `setups`, `agenda`, `estudos`, `licoes`, a pré-abertura do dia (`vies`, `plano`, `zonas`, `resultado_vies`…) e os documentos `config`, `curso`, `disciplina`, `backtests`. Se o pedido da pessoa mexer nisso, avise antes.
+Escrever aqui muda para **as duas contas** (fica no histórico, com seu nome e a hora): `setups`, `agenda`, `estudos`, `licoes`, a pré-abertura do dia (`vies`, `plano`, `cenarios`, `zonas`, `resultado_vies`…; o formato de `cenarios`, que alimenta o gráfico do plano, está em `docs/API.md`, item 3.5) e os documentos `config`, `curso`, `disciplina`, `backtests`. Se o pedido da pessoa mexer nisso, avise antes.
 
 Só da pessoa: `operacoes`, `alertas`, `videos`, `conteudo`, a parte pessoal do dia, `meta`, `config_pessoal` e `disciplina_pessoal`.
 

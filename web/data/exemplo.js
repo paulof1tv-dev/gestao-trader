@@ -427,7 +427,37 @@ window.DIARIO_EX = {
      "htf": true
     }
    ],
-   "pre_texto": "## Cenário\n**Exemplo fictício.** Futuros de NY firmes e dólar global mais fraco.\n- Brasil: juros futuros em queda\n- Agenda: nada de peso antes das 11:30 BRT\n\n## Plano\nBuscar S2 a favor do viés; S1 apenas em varredura clara."
+   "pre_texto": "## Cenário\n**Exemplo fictício.** Futuros de NY firmes e dólar global mais fraco.\n- Brasil: juros futuros em queda\n- Agenda: nada de peso antes das 11:30 BRT\n\n## Plano\nBuscar S2 a favor do viés; S1 apenas em varredura clara.",
+   "cenarios": {
+    "ativo": "WIN",
+    "referencia": 142100,
+    "faixa": { "de": 141800, "ate": 142400, "rotulo": "faixa de abertura (exemplo)" },
+    "lista": [
+     {
+      "id": "alta", "nome": "Alta", "direcao": "alta", "peso": "principal",
+      "condicao": "2 fechamentos 5min acima de 142.400 sem retorno",
+      "nivel_condicao": 142400,
+      "entrada": "S2 no retorno ao topo da faixa (exemplo)",
+      "alvos": [{ "preco": 143200, "rotulo": "+800 pts · R$ 160" }, { "preco": 144500, "rotulo": "+2.100 pts · R$ 420" }],
+      "invalida": { "preco": 141800, "texto": "fechamento 5min abaixo de 141.800" }
+     },
+     {
+      "id": "baixa", "nome": "Baixa", "direcao": "baixa", "peso": "improvavel",
+      "condicao": "2 fechamentos 5min abaixo de 141.800 sem recuperar",
+      "nivel_condicao": 141800,
+      "entrada": "S1 se varrer o fundo e devolver (exemplo)",
+      "alvos": [{ "preco": 141000, "rotulo": "−800 pts · R$ 160" }, { "preco": 139800, "rotulo": "−2.000 pts · R$ 400" }],
+      "invalida": { "preco": 142400, "texto": "fechamento 5min acima de 142.400" }
+     },
+     {
+      "id": "indefinido", "nome": "Indefinido", "direcao": "neutro",
+      "condicao": "esperar 2 velas de 5min fechadas dentro da faixa",
+      "nivel_condicao": 141800,
+      "entrada": "só retorno com gatilho (exemplo)",
+      "alvos": [{ "preco": 142400, "rotulo": "topo da faixa" }]
+     }
+    ]
+   }
   }
  ],
  "operacoes": [

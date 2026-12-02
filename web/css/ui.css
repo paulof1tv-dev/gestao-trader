@@ -210,3 +210,25 @@ nav.tabs button .tsc{margin-left:5px;font-size:10px;opacity:.55}
   .sh-ft{padding:8px 14px calc(8px + env(safe-area-inset-bottom))}
   .lb img{max-height:94vh}
 }
+
+/* ---------- gráfico dos cenários do plano ---------- */
+.cen-btn{flex:none}
+.hd.cen-hd{justify-content:flex-start;align-items:center;gap:10px;margin-bottom:2px}
+.hd.cen-hd h3{margin:0}
+.lb.cen{display:block;place-items:stretch;overflow:auto;padding:0;background:var(--page);color:var(--ink);-webkit-overflow-scrolling:touch}
+.cen-top{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));background:var(--surface);color:var(--ink);border-bottom:1px solid var(--border);font-size:14px}
+.cen-top b{min-width:0;overflow-wrap:anywhere}
+.cen-body{max-width:1000px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left));display:grid;gap:14px}
+.cen-chart{border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden}
+.cen-chart svg{display:block;width:100%;height:auto}
+.cen-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px;align-items:start}
+.cen-card{border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden}
+.cen-card[data-sel="1"]{border-color:var(--ink)}
+.cen-card-hd{display:flex;gap:8px;align-items:center;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;padding:10px 12px;cursor:pointer;text-align:left}
+.cen-card-hd:hover{background:var(--hover)}
+.cen-dot{flex:none;width:10px;height:10px;border-radius:50%}
+.cen-card-bd{padding:0 12px 12px;font-size:13.5px;color:var(--ink2);display:grid;gap:8px}
+.cen-card-bd h4{margin:0 0 2px;font-size:11.5px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.cen-card-bd p,.cen-card-bd ol{margin:0}
+.cen-card-bd ol{padding-left:20px}
+.cen-note{margin:0;font-size:12.5px;color:var(--muted)}

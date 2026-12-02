@@ -99,6 +99,32 @@ node scripts/diario-cli.mjs imagem-estudo prints/estudos/2026-12-01/dia_2026-12-
 
 Por HTTP: `POST $SUPABASE_URL/storage/v1/object/compartilhado/estudos/2026-12-01/dia_2026-12-01_WIN_estudo.png` com `x-upsert: true`. Enviar de novo o mesmo caminho **substitui** a imagem para todas as contas. O comando recusa caminhos fora de `prints/estudos/` ou com `..`.
 
+### 3.5 Cenários do plano (`cenarios`, dentro do dia)
+
+Alimenta o botão «📈 Gráfico» ao lado do plano, nas abas Hoje e Pré-abertura. É um campo da **pré-abertura** (compartilhado), no `dados` da tabela `dias`. Um cenário por ramo do plano de abertura:
+
+```json
+"cenarios": {
+  "ativo": "WIN",
+  "referencia": 174700,
+  "faixa": { "de": 174100, "ate": 174695, "rotulo": "faixa 09:00–09:30 (PIB)" },
+  "lista": [{
+    "id": "baixa", "nome": "Baixa", "direcao": "baixa", "peso": "alternativo",
+    "condicao": "2 fechamentos 5min abaixo de 174.100 sem recuperar",
+    "nivel_condicao": 174100,
+    "entrada": "S1 no retorno ao OB/FVG ou S2 no reteste de 174.100 por baixo",
+    "alvos": [{ "preco": 173825, "rotulo": "−275 pts · R$ 55" }],
+    "invalida": { "preco": 174695, "texto": "5min fecha acima de 174.695" }
+  }]
+}
+```
+
+- Todo nível (`referencia`, `faixa.de` e `faixa.ate`, `nivel_condicao`, `alvos[].preco`, `invalida.preco`) é **número**. Texto como `"174.100"` é ignorado.
+- `direcao`: `baixa`, `alta` ou `neutro`. `peso`: `principal`, `alternativo` ou `improvavel`, um julgamento qualitativo; **nunca porcentagem**. Valor desconhecido vira `neutro` / sem etiqueta.
+- Só `nome` e pelo menos um nível numérico são obrigatórios. Até 6 cenários; nome com mais de 24 caracteres é cortado. Dado malformado só some do gráfico: o site não quebra.
+- Os rótulos de pontos e R$ vão prontos, como no texto do plano. O site não calcula contrato nem custo.
+- O formulário do dia não edita este campo (na v1); ao salvar o dia pelo site ele é preservado.
+
 ## 4. O que é compartilhado e o que é só seu
 
 | Compartilhado (as duas contas leem e editam; cada mudança entra no histórico) | Só seu |

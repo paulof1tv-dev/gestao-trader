@@ -1054,7 +1054,7 @@
      ============================================================ */
   var ROT_CAMPO = {
     vies: 'viés', confianca: 'confiança', invalidacao: 'invalidação', resumo_pre: 'resumo da pré-abertura', pre_texto: 'texto da pré-abertura',
-    plano: 'plano', zonas: 'zonas', order_blocks: 'order blocks', eventos: 'eventos', resultado_vies: 'resultado do viés', relatorio: 'relatório',
+    plano: 'plano', cenarios: 'cenários do plano', zonas: 'zonas', order_blocks: 'order blocks', eventos: 'eventos', resultado_vies: 'resultado do viés', relatorio: 'relatório',
     nome: 'nome', status: 'situação', resumo: 'resumo', tema: 'tema', periodo: 'período', apostila: 'apostila', conceitos: 'conceitos',
     regra_apostila: 'regra da apostila', exercicio: 'exercício', checkpoint: 'checkpoint', videos: 'vídeos', nota: 'nota', texto: 'texto',
     evidencia_n: 'evidências', evento: 'evento', peso: 'peso', hora_brt: 'hora', feriados: 'feriados', checklist: 'checklist', ativos: 'ativos',
