@@ -126,6 +126,29 @@ Alimenta o botão «📈 Gráfico» ao lado do plano, nas abas Hoje e Pré-abert
 - O formulário do dia não edita este campo (na v1); ao salvar o dia pelo site ele é preservado.
 - Quem publica a pré-abertura (Claude, tarefa agendada) envia `cenarios` **sempre**, junto com o resto, sem esperar pedido: o `publicar_pre.py` da skill recusa publicar um dia sem pelo menos um cenário válido (nome + um nível numérico).
 
+**Candles do pregão anterior e projeção de hoje (`cenarios.base` e `lista[].projecao`).** Com `base`, o botão abre o gráfico de candles com a projeção em três vistas: **Comprado** (cenário de `direcao: alta`), **Vendido** (`baixa`) e **Fora** (`neutro`, ou só a `faixa`). Abre na aba do cenário de `peso: principal`. Sem `base` válida, abre o esquema de raias de antes.
+
+```json
+"cenarios": {
+  "base": {
+    "data": "2026-12-01", "ativo": "WIN", "origem": "estudo",
+    "m5": [[540, 175100, 175230, 175040, 175180]]
+  },
+  "lista": [{
+    "id": "alta", "nome": "Alta", "direcao": "alta", "nivel_condicao": 174695,
+    "projecao": {
+      "passos": [{ "t": 550, "preco": 174100, "tipo": "varredura", "texto": "varre 174.100 e devolve" }],
+      "zonas": [{ "t1": 585, "t2": 615, "de": 174180, "ate": 174305, "tipo": "ob_demanda", "texto": "OB" }]
+    }
+  }]
+}
+```
+
+- `base.m5` = velas de 5 min `[minuto do dia em BRT, abertura, máxima, mínima, fechamento]` (09:00 = 540, no máximo 200). `origem`: `estudo` (candles exatos do estudo do dia, documento `backtests_candles`) ou `ibovespa` (Ibovespa do Yahoo somado de `deslocamento` pontos até bater com o fechamento do WIN; aproximado, o site mostra o selo e as horas que faltam). Vela inválida ou repetida é descartada; menos de 10 velas ou `ibovespa` sem `deslocamento` numérico deixa o site sem a `base`.
+- `projecao.passos` (até 8, em ordem de `t`): `t` = minuto do dia **de hoje** em BRT, entre 540 e 1105; `preco` número; `tipo` em `varredura`, `choch`, `bos`, `retorno`, `entrada`, `alvo`, `invalidacao` ou `nota`; `texto` até 40 caracteres. `projecao.zonas` (até 4): `t1`, `t2`, `de`, `ate`, `tipo` em `ob_demanda`, `ob_oferta`, `fvg` ou `faixa`, `texto`. O que for inválido some, o site não quebra.
+- O trajeto é uma **hipótese para decidir**, nunca previsão nem ordem. Alvos e invalidação continuam em `alvos[]` e `invalida`, e viram linhas de nível.
+- Quem monta a `base` é o script (`publicar_pre.py --montar-base`), nunca o texto do modelo. Com `base`, o `publicar_pre.py` exige `projecao` com 2 ou mais passos em cada cenário de alta e de baixa; sem `base` (Yahoo fora, sem fechamento do WIN), publica assim mesmo e o gráfico sai como esquema de raias.
+
 ## 4. O que é compartilhado e o que é só seu
 
 | Compartilhado (as duas contas leem e editam; cada mudança entra no histórico) | Só seu |
