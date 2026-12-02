@@ -47,11 +47,11 @@ Escolhida pelo Claude (o Paulo falou de resultado, não de como). O visual segue
 
 **Do Claude (marcadas como minhas):**
 1. Os candles viajam **dentro do dia** (`cenarios.base.m5`, ~113 velas ≈ 7 KB): o modal não busca nada, e funciona igual para os degraus 1 e 2.
-2. Quem monta a base é o **script** (`publicar_pre.py --base`), não o modelo: lê o estudo do banco (degrau 1) ou o Yahoo (degrau 2) e grava `/tmp/base.json`; o publicador junta a base ao `cenarios` sozinho.
+2. Quem monta a base é o **script** (`publicar_pre.py --montar-base AAAA-MM-DD`, com a data de hoje), não o modelo: lê o estudo do banco (degrau 1) ou o Yahoo (degrau 2) e grava `base.json`; ao publicar, `--base base.json` junta a base ao `cenarios`. O modelo nunca digita candle.
 3. Degrau 2: deslocamento aditivo = fechamento do WIN do pregão anterior (o modelo passa o número que coletou) − último fechamento do Ibovespa. Sem esse número, não há degrau 2.
 4. Mapa das vistas: `direcao` alta → Comprado, baixa → Vendido, neutro → Fora. Aba inicial = cenário com `peso: principal`; sem peso, o primeiro.
 5. Sem `base` válida: abre o esquema de raias atual (degrau 3), igual a hoje.
-6. A trava do publicador passa a exigir que cada cenário de compra ou de venda presente na `lista` tenha `projecao` com ≥ 2 passos (ramo «sem plano» simplesmente não entra na lista). A vista «Fora» nasce do cenário neutro ou, sem ele, da `faixa`; sem nenhum dos dois, a aba não aparece.
+6. Quando a base está junta, a trava do publicador exige que cada cenário de compra ou de venda presente na `lista` tenha `projecao` com ≥ 2 passos (ramo «sem plano» simplesmente não entra na lista). Sem base (degrau 3), o publicador avisa que o gráfico sai como esquema de raias e publica sem exigir `projecao`. A vista «Fora» nasce do cenário neutro ou, sem ele, da `faixa`; sem nenhum dos dois, a aba não aparece.
 7. «Pregão anterior» = a sessão completa mais recente antes de hoje que o Yahoo devolve (≥ 80 velas de 5 min); se o Yahoo falhar, o dia útil anterior (sem calendário de feriados; o PASSO 0 da tarefa já para em feriado).
 8. A nuvem não tem a skill: o texto da tarefa **embute** o script. O script embutido ganha o `--base` e a trava nova (mesma lógica do `publicar_pre.py` da skill, testada nos dois). O modelo coleta o fechamento do WIN do pregão anterior no PASSO 1 e o passa em `--fechamento-win`.
 
@@ -91,14 +91,14 @@ Escolhida pelo Claude (o Paulo falou de resultado, não de como). O visual segue
 ```
 
 - Eixo: velas do pregão anterior, separador «hoje», janela de hoje de 09:00 até o último passo + 20 min (mínimo 10:30, máximo 13:00). Em tela estreita, a área rola na horizontal, já rolada para o encontro dos dois lados.
-- Eixo de preço à direita, rótulos sem sobreposição (reaproveitar `espalhar` do `cenarios.js`). Níveis do dia (referência, faixa, gatilho, alvos, invalidação) como linhas horizontais estendidas pela região de hoje.
+- Eixo de preço à direita, rótulos sem sobreposição (reaproveitar `espalhar` do `cenarios.js`). Níveis do dia (referência, faixa, gatilho, alvos, invalidação) como linhas horizontais estendidas pela região de hoje. A máxima e a mínima do pregão anterior (PDH/PDL, tiradas dos próprios candles, sem dado novo) entram como níveis (decisão do construtor, acrescentada ao ler o código).
 - Vista **Fora**: caixa da `faixa` sobre a região de hoje com «consolidação: fora» e os dois níveis de rompimento; trajeto dentro da faixa se houver passos.
 - Esc, fechar, clique no fundo e retorno do foco como no modal atual.
 
 ### Tarefa e skill
 
-- `publicar_pre.py --base AAAA-MM-DD --fechamento-win N`: acha o pregão anterior, tenta o degrau 1 (estudo no documento `backtests_candles`, chave `AAAA-MM-DD|WIN`), depois o 2 (Yahoo `^BVSP` 5 min, últimos 5 dias, UTC → BRT, deslocado), e grava `/tmp/base.json`; imprime também um resumo para o modelo analisar (máxima/mínima, abertura/fechamento, faixa de abertura, extremos por hora).
-- O modelo usa **sempre** esse resumo como padrão de análise (estrutura, PDH/PDL, liquidez igual, OB/FVG do pregão anterior) e escreve `projecao` por cenário. O publicador junta `base` ao `cenarios` e valida.
+- `publicar_pre.py --montar-base AAAA-MM-DD --fechamento-win N` (a data é a de hoje): acha o pregão anterior, tenta o degrau 1 (estudo no documento `backtests_candles`, chave `AAAA-MM-DD|WIN`), depois o 2 (Yahoo `^BVSP` 5 min, últimos 5 dias, UTC → BRT, deslocado), e grava `base.json` (`--saida`); imprime também um resumo para o modelo analisar (máxima/mínima, abertura/fechamento, faixa de abertura, extremos por hora).
+- O modelo usa **sempre** esse resumo como padrão de análise (estrutura, PDH/PDL, liquidez igual, OB/FVG do pregão anterior) e escreve `projecao` por cenário. `publicar_pre.py pre.json --base base.json` junta `base` ao `cenarios` e valida.
 - O texto da tarefa, `pre-abertura.md`, `pre-abertura-agendada.md`, `docs/API.md` e o zip público são atualizados. O Paulo cola de novo o texto da tarefa com a chave (como antes).
 
 ## Casos de borda
