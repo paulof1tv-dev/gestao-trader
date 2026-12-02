@@ -124,6 +124,7 @@ Alimenta o botão «📈 Gráfico» ao lado do plano, nas abas Hoje e Pré-abert
 - Só `nome` e pelo menos um nível numérico são obrigatórios. Até 6 cenários; nome com mais de 24 caracteres é cortado. Dado malformado só some do gráfico: o site não quebra.
 - Os rótulos de pontos e R$ vão prontos, como no texto do plano. O site não calcula contrato nem custo.
 - O formulário do dia não edita este campo (na v1); ao salvar o dia pelo site ele é preservado.
+- Quem publica a pré-abertura (Claude, tarefa agendada) envia `cenarios` **sempre**, junto com o resto, sem esperar pedido: o `publicar_pre.py` da skill recusa publicar um dia sem pelo menos um cenário válido (nome + um nível numérico).
 
 ## 4. O que é compartilhado e o que é só seu
 
