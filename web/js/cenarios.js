@@ -55,7 +55,8 @@
       nivelCondicao: nivel,
       entrada: txt(c.entrada),
       alvos: alvos,
-      invalida: inv
+      invalida: inv,
+      projecao: isObj(c.projecao) ? c.projecao : null   // cru: quem valida é projecao.js
     };
   }
 
@@ -76,7 +77,7 @@
       var de = num(raw.faixa.de), ate = num(raw.faixa.ate);
       if (de !== null && ate !== null) faixa = { de: Math.min(de, ate), ate: Math.max(de, ate), rotulo: txt(raw.faixa.rotulo) };
     }
-    return { ativo: txt(raw.ativo), referencia: num(raw.referencia), faixa: faixa, lista: lista };
+    return { ativo: txt(raw.ativo), referencia: num(raw.referencia), faixa: faixa, lista: lista, base: isObj(raw.base) ? raw.base : null };   // base crua: quem valida é projecao.js
   }
 
   /** Afasta posições (em px, da menor para a maior) para que nenhuma fique a menos de gapMin da vizinha, sempre dentro de [min, max]. */

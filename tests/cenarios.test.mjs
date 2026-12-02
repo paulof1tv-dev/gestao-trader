@@ -154,3 +154,17 @@ test('splitDia mantém cenarios na parte compartilhada', () => {
   assert.deepEqual(comp.cenarios, { lista: [] });
   assert.deepEqual(Object.keys(pess), ['licao']);
 });
+
+test('normalizar repassa base e projecao crus, e null quando não há', () => {
+  const n = C.normalizar({ base: { x: 1 }, lista: [{ nome: 'A', nivel_condicao: 1, projecao: { y: 2 } }] });
+  assert.deepEqual(n.base, { x: 1 });
+  assert.deepEqual(n.lista[0].projecao, { y: 2 });
+  const sem = C.normalizar({ lista: [{ nome: 'A', nivel_condicao: 1 }] });
+  assert.equal(sem.base, null);
+  assert.equal(sem.lista[0].projecao, null);
+});
+
+test('splitDia mantém base e projecao dentro de cenarios', () => {
+  const { comp } = DTMap.splitDia({ data: '2026-12-02', cenarios: { base: { x: 1 }, lista: [{ projecao: { y: 2 } }] } });
+  assert.deepEqual(comp.cenarios, { base: { x: 1 }, lista: [{ projecao: { y: 2 } }] });
+});
