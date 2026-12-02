@@ -1004,7 +1004,7 @@ const VIDEOS_TUTORIAL = [
 /* Arquivos para baixar, dentro da pasta do tutorial. Os instaladores são links diretos oficiais (nodejs.org e python.org, versões fixas e
    conferidas); o zip da skill fica no próprio site, em web/downloads/. Para trocar a versão, mude só o href e o detalhe. */
 const DOWNLOADS_TUTORIAL = [
-  { icone: '📦', titulo: 'Skill do diário (arquivo .zip)', detalhe: 'diario-trading-b3.zip · 55 KB', href: 'downloads/diario-trading-b3.zip', local: true, botao: 'Baixar a skill',
+  { icone: '📦', titulo: 'Skill do diário (arquivo .zip)', detalhe: 'diario-trading-b3.zip · 63 KB', href: 'downloads/diario-trading-b3.zip', local: true, botao: 'Baixar a skill',
     nota: 'Já vem com os dados do site. Falta só colar a sua chave no arquivo .env.local (veja o capítulo «Criar a sua chave»).' },
   { icone: '🟩', titulo: 'Node.js 24 (LTS) para Windows 64 bits', detalhe: 'node-v24.23.0-x64.msi · 32 MB', href: 'https://nodejs.org/dist/v24.23.0/node-v24.23.0-x64.msi', botao: 'Baixar o Node.js',
     nota: 'Abra o arquivo baixado e clique em Avançar até o fim.', oficial: ['https://nodejs.org/en/download', 'Outras versões e sistemas'] },
